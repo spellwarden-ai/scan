@@ -1,0 +1,33 @@
+name: release
+
+# Every vX.Y.Z tag gets its GitHub release, the way scan-gitlab's `release` job gives every X.Y.Z tag its GitLab
+# release. The Marketplace listing shows the newest release, not the newest tag: from 1.6.0 to 1.27.0 the tags
+# were pushed without releases and the listing stayed on v1.5.0. The moved major tag (v1) has no release.
+on:
+  push:
+    tags: ["v[0-9]+.[0-9]+.[0-9]+"]
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Create the release of the tag (marked latest when it is the highest version)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "$TAG already has a release"
+            exit 0
+          fi
+          highest=$(gh api "repos/$GITHUB_REPOSITORY/tags" --paginate -q '.[].name' \
+            | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | sort -V | tail -n 1)
+          latest=false
+          if [ "$TAG" = "$highest" ]; then latest=true; fi
+          version="${TAG#v}"
+          gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --verify-tag --title "$TAG" --latest="$latest" \
+            --notes "Spellwarden Scan $version: pins the Spellwarden scanner $version. Release notes: https://github.com/spellwarden-ai/spellwarden/releases/tag/$TAG"

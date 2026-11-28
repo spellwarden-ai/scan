@@ -26,7 +26,7 @@ jobs:
       - name: actionlint over the workflow (and the inputs it passes to the local action)
         run: '"$RUNNER_TEMP/actionlint" -color'
       - name: The shell contract of action.yml and the workflow
-        run: python3 .github/scripts/lint_action.py action.yml .github/workflows/test.yml
+        run: python3 .github/scripts/lint_action.py action.yml .github/workflows/test.yml .github/workflows/release.yml
       - name: The base-settings guard
         run: python3 .github/scripts/test_base_has_case.py
       - name: The shared fixtures and the loopback fake are copies of the command repository's (skipped without it)
