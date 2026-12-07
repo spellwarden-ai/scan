@@ -94,6 +94,8 @@ The baseline `.spellwarden/baseline.yml` records findings your team accepted, ea
 pipx run spellwarden==1.5.0 baseline add --all --reason "Accepted when we adopted Spellwarden" --days 90
 ```
 
+Since 1.32.0 the scanner also accepts, by default, the findings of a short list of exact lines from published skills that Spellwarden reviewed as harmless. They stay in every report, marked as reviewed lines, and never fail the check; see [Reviewed lines](https://github.com/spellwarden-ai/spellwarden#reviewed-lines). To count them like any other finding, set `SPELLWARDEN_REVIEWED=false` in the job, or `reviewed: false` in `.spellwarden/config.yml` (on a pull request, the file of the base commit). In connected mode, a reviewed finding reopened in the dashboard fails the check for that repository.
+
 ## Pull requests: settings and baseline from the base commit
 
 On a pull request the scanner reads `.spellwarden/config.yml` and `.spellwarden/baseline.yml` from the commit the pull request targets, never from the pull request itself. Otherwise a pull request could add a risky server together with a setting that excludes it, or accept its own finding, and pass its own check. A change to either file therefore applies once it is merged, and the report says so with the notice `settings_from_base`. To accept a finding a pull request introduces, merge the baseline entry first, in a pull request of its own. The lock file is still read from the pull request, so a change to agent content shows up in review.
