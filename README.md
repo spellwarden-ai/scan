@@ -78,7 +78,7 @@ The outputs are set even when the job fails before the scan (`2`, `0`, empty, `f
 
 ## What it finds
 
-38 rules: the 28 skill and MCP rules of the hosted product and ten rules for configuration files, such as a remote MCP server over plain HTTP, a credential written into a server configuration, a server launched from an unpinned package, a hook that pipes a downloaded script to a shell, or settings that switch off approval prompts. The [rule documentation](https://github.com/spellwarden-ai/spellwarden#rules) lists every rule with its severity and its OWASP and NIST mappings.
+70+ rules for skills, MCP servers, configuration and instruction files and A2A agent cards, such as a remote MCP server over plain HTTP, a credential written into a server configuration, a server launched from an unpinned package, a hook that pipes a downloaded script to a shell, or settings that switch off approval prompts. The [rule documentation](https://github.com/spellwarden-ai/spellwarden#rules) lists every rule with its severity and its OWASP and NIST mappings.
 
 ## Lock file and baseline
 
