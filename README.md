@@ -137,7 +137,7 @@ With `preset` (`v1.18.0` or later) the Action passes `--preset` to the scanner, 
 - **`low-noise`** turns off the rules about metadata, format or protocol age that fire on most benign content, and lowers to low the medium rules whose pattern is common in benign skills and configurations. It never lowers a critical or high finding.
 - **Empty**, the default, passes no flag: the scanner's own settings decide, that is `SPELLWARDEN_PRESET` in the job, else `preset` in `.spellwarden/config.yml` (on a pull request, the file of the base commit).
 
-The preset changes what the job reports and its result: the exit code, the `findings` output, the comment, the job summary and the SARIF file. In connected mode the upload keeps each rule's own severity, so your organisation sees every finding as the rule rates it. Every report says which preset applied, and a finding it moved says from which severity. Which rule each preset changes, and why: [the presets guide](https://spellwarden.ai/docs/presets?utm_source=scanner&utm_medium=cli&utm_campaign=presets).
+The preset changes what the job reports and its result: the exit code, the `findings` output, the comment, the job summary and the SARIF file. In connected mode the upload keeps each rule's own severity and names the preset the check ran under. Your organisation sees every finding as the rule rates it. Every report says which preset applied, and a finding it moved says from which severity. Which rule each preset changes, and why: [the presets guide](https://spellwarden.ai/docs/presets?utm_source=scanner&utm_medium=cli&utm_campaign=presets).
 
 ## Linked directories in instruction folders
 
