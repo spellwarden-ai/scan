@@ -37,7 +37,7 @@ def write(repo: Path, **files: bytes) -> None:
 def make(repo: Path) -> str:
     """The honest repository; the answer is its commit."""
     write(repo, **{"skills/deploy/SKILL.md": b"one\ntwo\n", "skills/deploy/run.sh": b"echo\n", "skills/big.bin": BIG,
-                   ".gitignore": b"node_modules/\n.spellwarden/\n", "docs/a.md": b"a\n"})
+                   ".gitignore": b"node_modules/\n.spellwarden/\n*.pyc\n", "docs/a.md": b"a\n"})
     git(repo, "init", "-q")
     git(repo, "add", "-A")
     pointer = subprocess.run(["git", "-C", str(repo), "hash-object", "-w", "--stdin"], input=POINTER, capture_output=True, check=True)
@@ -117,11 +117,14 @@ def linked(repo: Path, sha: str) -> None:
     (repo / "skills/deploy/SKILL.md").symlink_to("../../node_modules/x.md")
 
 
-def names_a_key_file(repo: Path, sha: str) -> str:
-    write(repo, **{".spellwarden/config.yml": b"a2a:\n  keys: './node_modules/keys.json'  # ours\n", "node_modules/keys.json": b"{}"})
-    git(repo, "add", "-f", ".spellwarden/config.yml")
-    git(repo, "commit", "-q", "-m", "settings")
-    return git(repo, "rev-parse", "HEAD")
+def settings(text: bytes) -> Callable[[Path, str], str]:
+    """The commit's settings, and an ignored key file that is not in the commit."""
+    def change(repo: Path, sha: str) -> str:
+        write(repo, **{".spellwarden/config.yml": text, "node_modules/keys.json": b"{}"})
+        git(repo, "add", "-f", ".spellwarden/config.yml")
+        git(repo, "commit", "-q", "-m", "settings")
+        return git(repo, "rev-parse", "HEAD")
+    return change
 
 
 def submodule(repo: Path, sha: str) -> str:
@@ -160,7 +163,25 @@ CASES: list[tuple[str, str, Callable[[Path, str], str | None] | None, str]] = [
      FILES + ".spellwarden/config.yml is not in the commit"),
     ("an ignored baseline below the path", "skills", writes(**{"skills/.spellwarden/baseline.yml": b"x"}),
      FILES + "skills/.spellwarden/baseline.yml is not in the commit"),
-    ("an ignored key file the settings name", ".", names_a_key_file, FILES + "node_modules/keys.json is not in the commit"),
+    *((f"an ignored key file the settings name, form {at}", ".", settings(b"a2a:\n  cards: []\n" + form),
+       FILES + "node_modules/keys.json is not in the commit") for at, form in enumerate((
+           b"  keys: './node_modules/keys.json'  # ours\n", b"  keys: node_modules/keys.json\r\n  agents: []\r\n",
+           b'  "keys": "node_modules/keys.json"\n'))),
+    ("a key file in a flow mapping", ".", settings(b"a2a: {cards: [], keys: node_modules/keys.json, agents: []}\n"),
+     FILES + "node_modules/keys.json is not in the commit"),
+    *((f"a key file in a form that is not read, {at}", ".", settings(b"a2a:\n" + form), "the settings name the key file of a2a.keys in a form")
+      for at, form in enumerate((
+          b"  keys:\n    node_modules/keys.json\n", b"  keys: >-\n    node_modules/keys.json\n", b"  keys: |-\n    node_modules/keys.json\n",
+          b'  keys: "node_modules\\x2fkeys.json"\n', b"  ? keys\n  : node_modules/keys.json\n", b'  keys: "node_modules/\n    keys.json"\n',
+          b"  keys: node_modules/\n    keys.json\n", b'  "k\\u0065ys": node_modules/keys.json\n', b"  keys: &a node_modules/keys.json\n"))),
+    ("the word in a path, a comment and another key", ".", settings(b"# keys: >-\nexclude: ['docs/keys/**']\n"), "same"),
+    ("a compiled file in the cache of a commit's folder", ".", writes(**{"skills/deploy/__pycache__/run.cpython-312.pyc": b"x"}),
+     FILES + "skills/deploy/__pycache__/run.cpython-312.pyc is not in the commit, and the scanner reads it"),
+    ("a compiled file in the cache of a folder above", ".", writes(**{"skills/__pycache__/a.PYC": b"x", ".git/info/exclude": b"*.PYC\n"}),
+     FILES + "skills/__pycache__/a.PYC is not in the commit"),
+    ("a compiled file beside a file of the commit", "skills/deploy", writes(**{"skills/deploy/run.pyc": b"x"}),
+     FILES + "skills/deploy/run.pyc is not in the commit"),
+    ("compiled files of ignored packages", ".", writes(**{"node_modules/x/__pycache__/a.pyc": b"x", "node_modules/a.pyc": b"x"}), "same"),
     ("a `.git` that is no repository", "skills/deploy", lambda repo, sha: (repo / "skills/.git").mkdir(),
      "the input path lies in a git repository inside another one"),
     ("an archive's repository with a replace ref", "dist", replaced, "the input path lies in a git repository inside another one"),

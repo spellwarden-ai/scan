@@ -122,10 +122,11 @@ def decide_problems(text: str, temp: Path, helpers) -> list[str]:
     git(repo, "commit", "-q", "-m", "two")
     head = git(repo, "rev-parse", "HEAD")
     unreadable = "git cannot read a checkout of this repository at the input path"
-    dirty = {name: f"the input path holds files that are not the commit's: skills/{path} is {what}. Sign in a job that changes none, or "
-                   "let git ignore the ones a build adds"
-             for name, path, what in (("changed", "deploy/SKILL.md", "changed"), ("untracked", "pr-content/SKILL.md", "untracked"),
-                                      ("removed", "deploy/SKILL.md", "removed"))}
+    dirty = {name: f"the input path holds files that are not the commit's: skills/{path} is {what}. Sign in a job that changes none{more}"
+             for name, path, what, more in (
+                 ("changed", "deploy/SKILL.md", "changed", "; a file .gitattributes rewrites at checkout counts as changed"),
+                 ("untracked", "pr-content/SKILL.md", "untracked", ", or let git ignore the ones a build adds"),
+                 ("removed", "deploy/SKILL.md", "removed", ""))}
     states: dict[str, dict[str, str | None]] = {  # a repository a state, each with its files changed after the commit
         "ignored": {"skills/node_modules/x.js": "x"}, "beside": {"other/new.txt": "x"},
         "changed": {"skills/deploy/SKILL.md": "another"}, "untracked": {"skills/pr-content/SKILL.md": "x"},
