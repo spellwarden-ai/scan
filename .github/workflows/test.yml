@@ -986,3 +986,39 @@ jobs:
               sys.exit(1)
           print(f"{os.environ['CASE']}: the dashboard line is {'there' if has_line else 'left out'}, as expected.")
           PY
+
+  attest-files:
+    # The three files the Action hands to actions/attest (scanner 1.45.0), written by the pinned scanner itself.
+    # Nothing is signed here: a run that signs writes to a public log, and this workflow also runs on pull requests.
+    # When the Action signs is checked with a stand-in for the scanner in the job with the offline checks. Skipped, with a
+    # notice, while requirements.txt pins a scanner before 1.45.0 (the release script moves the pin).
+    name: attest files
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4.4.0
+      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97  # v7.0.0
+        with:
+          python-version: "3.12"
+      - name: Does the pinned scanner write the parts of a statement (1.45.0 or later)?
+        id: pin
+        shell: bash
+        run: |
+          python - <<'PY'
+          import os
+          import re
+
+          with open("requirements.txt", encoding="utf-8") as handle:
+              found = re.search(r"^spellwarden==(\d+)\.(\d+)\.(\d+)\b", handle.read(), re.MULTILINE)
+          ready = found is not None and tuple(int(part) for part in found.groups()) >= (1, 45, 0)
+          if not ready:
+              print("::notice::attest files skipped: requirements.txt pins a scanner before 1.45.0, which has no format "
+                    "attestation-predicate; the leg runs once the release script moves the pin.")
+          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as handle:
+              handle.write(f"ready={'true' if ready else 'false'}\n")
+          PY
+      - name: The files of a run that signs, from the pinned scanner
+        if: steps.pin.outputs.ready == 'true'
+        shell: bash
+        run: |
+          python -m pip install --quiet --require-hashes --no-deps -r requirements.txt
+          python .github/scripts/check_attest_files.py

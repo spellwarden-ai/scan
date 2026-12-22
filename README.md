@@ -32,8 +32,7 @@ Your workflow grants permissions; the Action never asks for more. It needs:
 | `security-events: write` | uploading the SARIF file to code scanning | a warning (`sarif_upload_failed`); the check result does not change |
 | `pull-requests: write` | the pull request comment | a notice (`comment_permission`); the check result does not change |
 | `id-token: write` | connected mode through a CI connection (the `org` input) | the scan falls back to the baseline rules with the notice `connected_fallback`, or fails when the repository requires connected mode (see "Connected mode") |
-
-| `id-token: write`, `attestations: write` and `artifact-metadata: write` | `attest: true` | the job fails (`attest_failed`, see "Signed attestations") |
+| `id-token: write` and `attestations: write` | `attest: true` | the job fails (`attest_failed`, see "Signed attestations") |
 
 In the default mode no secret is needed. The check result is always the scan's own result: a failed upload or comment never fails it. The one exception is a signature you asked for with `attest: true` and did not get.
 
@@ -66,7 +65,7 @@ In the default mode no secret is needed. The check result is always the scan's o
 
 An input the Action does not accept (for example `fail-on: severe`, `preset: medium`, `follow-links: yes`, `invite: maybe`, an `org` that is not a slug, an `api-key` that is not a CI key, or `analyze: true` with a `model-endpoint` that is not `https://`) stops the job with an error that names the input, and exit code `2`. The error never shows the value of `api-key` or of `SPELLWARDEN_MODEL_KEY`.
 
-The inputs `org`, `api-key`, `upload` and `default-branch` need `v1.2.0` or later and change nothing while `org` and `api-key` are empty. The inputs `analyze`, `model-endpoint` and `model` need `v1.17.0` or later and change nothing while `analyze` is `false`: the scan command is then the same as without them. The input `preset` needs `v1.18.0` or later and changes nothing while it is empty: the scan command is then the same as without it. The input `follow-links` needs `v1.20.0` or later and changes nothing while it is `false`: the scan command is then the same as without it. The input `invite` needs `v1.26.0` or later and changes nothing while it is `true`: the scan command is then the same as without it. The inputs `attest` and `save-attestations` need `v1.45.0` or later and change nothing while `attest` is `false` and `save-attestations` is empty.
+The inputs `org`, `api-key`, `upload` and `default-branch` need `v1.2.0` or later and change nothing while `org` and `api-key` are empty. The inputs `analyze`, `model-endpoint` and `model` need `v1.17.0` or later and change nothing while `analyze` is `false`: the scan command is then the same as without them. The input `preset` needs `v1.18.0` or later and changes nothing while it is empty: the scan command is then the same as without it. The input `follow-links` needs `v1.20.0` or later and changes nothing while it is `false`: the scan command is then the same as without it. The input `invite` needs `v1.26.0` or later and changes nothing while it is `true`: the scan command is then the same as without it. The inputs `attest` and `save-attestations` need `v1.45.0` or later. While `attest` is `false` and `save-attestations` is empty the scan command is the same as without them; the runner still downloads `actions/attest` with the Action from `v1.45.0` on (see "What it runs" under "Signed attestations").
 
 ## Outputs
 
@@ -201,7 +200,6 @@ permissions:
   contents: read
   id-token: write
   attestations: write
-  artifact-metadata: write
 jobs:
   spellwarden:
     runs-on: ubuntu-latest
@@ -213,7 +211,7 @@ jobs:
 ```
 
 - **What is signed.** One statement for the run: the digest of every skill, plugin and MCP server the scan identified, with the rule ids and counts of its findings. A run with findings is signed too, and so is one that did not read everything (exit code `2`), under a type of its own that a check for a complete scan does not match. A signature is not a pass: read the counts.
-- **When it signs.** Only on `push`, `schedule` and `workflow_dispatch`, on the default branch, with the checkout at the commit of the run. Any other run is scanned as usual and prints the notice `attest_skipped_event` with the cause. Other events can run on the default branch over the files of a pull request's author. For a scheduled run set `default-branch`, because its event may not name the branch.
+- **When it signs.** Only on `push`, `schedule` and `workflow_dispatch`, on the default branch, with the checkout at the commit of the run and no changed, removed or untracked file below `path` (files that git ignores do not count). Any other run is scanned as usual and prints the notice `attest_skipped_event` with the cause. Other events can run on the default branch over the files of a pull request's author. For a scheduled run set `default-branch`, because its event may not name the branch.
 - **What becomes public, for good.** On a public repository a public log keeps the repository, the workflow file, the branch, the commit and the run, and the digest of every attested item, which anyone can search for. GitHub also serves the whole statement to anyone: the paths of the skills, the names of the servers, the rule ids and counts of their findings, accepted ones included, and in connected mode the counts under your organisation's policy and the hash of its policy pack. None of it can be taken back when a finding is fixed. The Action says so in the notice `attest_public_record` before it signs. A private repository signs with GitHub's own instance, which has no public log, and its attestations are readable only with access to the repository.
 - **When it fails.** A signature that was asked for and is missing fails the job with `attest_failed`: a permission of the workflow is missing, the repository is private and its owner is not on GitHub Enterprise Cloud, the scan found more than 1,000 items with a digest (scan narrower paths, each with its own attestation), or no item has a digest. The output `exit-code` stays the scan's own.
 - **What it runs.** GitHub's `actions/attest`, pinned by commit. The runner downloads it with the Action whether or not `attest` is on, so an organisation that allows only selected actions must allow it, as it must `github/codeql-action`.
@@ -231,7 +229,7 @@ spellwarden verify skills/deploy --trusted-statement deploy.verified.json
 
 `gh` checks the signature, the workflow and the branch, and nothing in the statement. `spellwarden verify` checks that the statement is about these files, that the scan read everything and left no open finding at `high` or above, and that it is at most 30 days old (`--fail-on` and `--max-age` change that). Keep `--source-ref` and `--signer-workflow`: without them, an attestation another workflow or branch of the repository signed passes too.
 
-**Spellwarden's own attestations.** In connected mode, an Enterprise organisation's admissions are signed by Spellwarden. `save-attestations: <directory>` writes the current ones for the items of the scan there, for a later step that ships them with the content. The directory must lie outside every skill and plugin folder. The files name your organisation, its registry's policy and the counts of each admitted item, so a job of a public repository should not publish them unless you mean to. An item without one is the notice `attestation_not_available`, and a failed request is the notice `attestations_not_saved`; neither changes the check's result.
+**Spellwarden's own attestations.** In connected mode, an Enterprise organisation's admissions are signed by Spellwarden. `save-attestations: <directory>` writes the current ones for the items of the scan there, for a later step that ships them with the content. The directory must lie outside every skill and plugin folder. When the repository itself is one skill or plugin, check it out into a folder (`path:` of `actions/checkout`), give the Action that folder as `path`, and name a directory beside it. The files name your organisation, its registry's policy and the counts of each admitted item, so a job of a public repository should not publish them unless you mean to. An item without one is the notice `attestation_not_available`, and a failed request is the notice `attestations_not_saved`; neither changes the check's result.
 
 ## Pull requests from forks and Dependabot
 

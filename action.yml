@@ -83,7 +83,7 @@ inputs:
     required: false
     default: ""
   attest:
-    description: "true signs the scan's result as an attestation on GitHub, on pushes, scheduled runs and manual runs of the default branch. The job needs `permissions: id-token: write, attestations: write, artifact-metadata: write`. On a public repository the signature is public and cannot be taken back."
+    description: "true signs the scan's result as an attestation on GitHub, on pushes, scheduled runs and manual runs of the default branch. The job needs `permissions: id-token: write, attestations: write`. On a public repository the signature is public and cannot be taken back."
     required: false
     default: "false"
   save-attestations:
@@ -384,12 +384,22 @@ runs:
           cause="this run is not on the default branch"
         fi
         if [ -z "$cause" ]; then
-          head="$(git -C "$SW_PATH" rev-parse --verify HEAD 2>/dev/null)" || head=""
-          if [ -z "$head" ] || [ "$head" != "$GITHUB_SHA" ]; then cause="the checkout is at another commit"; fi
+          # A folder with HEAD, objects and refs of its own is a repository to git, and a commit can hold one. So the
+          # repository must be a .git directory, whatever this git's safe.bareRepository can do.
+          at() { git -c safe.bareRepository=explicit -c core.fsmonitor=false -C "$SW_PATH" "$@" 2>/dev/null; }
+          where="$(at rev-parse --absolute-git-dir)" || where=""
+          head="$(at rev-parse --verify HEAD)" || head=""
+          case "$where/" in */.git/*) ;; *) head="" ;; esac
+          if [ -z "$head" ] || [ "$head" != "$GITHUB_SHA" ]; then
+            cause="the checkout is at another commit"
+          elif ! differs="$(at status --porcelain --untracked-files=all --ignore-submodules=none -- .)" || [ -n "$differs" ]; then
+            # The scanner reads changed and untracked files too, so they would be signed as the commit's.
+            cause="the input path holds files that are not the commit's: changed, removed or untracked. Sign in a job that adds none, or let git ignore them"
+          fi
         fi
         if [ -n "$cause" ]; then
-          echo "attest_skipped_event" >> "$RUNNER_TEMP/spellwarden-annotations.txt"  # for the Action's own tests (spec 7.4)
-          echo "::notice title=Spellwarden::attest_skipped_event: Signing is skipped. The attestation is signed only on pushes, scheduled runs and manual runs of the default branch, with the checkout at the commit of the run. Here $cause."
+          echo "attest_skipped_event" >> "$RUNNER_TEMP/spellwarden-annotations.txt"  # for the Action's own tests
+          echo "::notice title=Spellwarden::attest_skipped_event: Signing is skipped. The attestation is signed only on pushes, scheduled runs and manual runs of the default branch, with the checkout at the commit of the run and no file in it that differs. Here $cause."
           exit 0
         fi
         # Said before anything is signed, in every run: a public log cannot be edited.
@@ -650,8 +660,11 @@ runs:
       run: |
         # A signature that was asked for and is missing fails the job: whoever checks it later would find none.
         log="$RUNNER_TEMP/spellwarden-scan.log"
-        if [ -n "${SW_ATTEST_TYPE:-}" ]; then
-          why="Signing the attestation failed. The workflow needs the permissions id-token: write, attestations: write and artifact-metadata: write, and a private repository needs GitHub Enterprise Cloud. The log of the step before says more."
+        size="$(wc -c < "$RUNNER_TEMP/spellwarden-scan.subjects.txt" 2>/dev/null | tr -d ' ')" || size=""
+        if [ -n "${SW_ATTEST_TYPE:-}" ] && [ "${size:-0}" -gt 524288 ]; then
+          why="Signing the attestation failed: the names and digests of the items take ${size} bytes, and actions/attest reads at most 524,288. Scan narrower paths, each with its own attestation."
+        elif [ -n "${SW_ATTEST_TYPE:-}" ]; then
+          why="Signing the attestation failed. The workflow needs the permissions id-token: write and attestations: write, and a private repository needs GitHub Enterprise Cloud. The log of the step before says more."
         elif grep -q '^spellwarden: attestation_too_many_subjects: ' "$log" 2>/dev/null; then
           why="Signing the attestation failed: the scan found more than 1,000 items with a digest, and one attestation covers at most 1,000. Scan narrower paths, each with its own attestation."
         elif grep -q '^spellwarden: attestation_no_subjects: ' "$log" 2>/dev/null; then

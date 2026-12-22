@@ -2,7 +2,8 @@
 outputs, the pinned actions/attest with the files it takes, and the README; (2) runs the Validate step with good and bad
 values; (3) runs the step that decides on signing in a real git repository, as a push, a scheduled run and a manual run of the
 default branch, which sign, and as every other event, another branch, a tag, a checkout at another commit and a run whose
-default branch is not known, which do not, with the notice attest_skipped_event; and reads the notice attest_public_record,
+default branch is not known, which do not, with the notice attest_skipped_event; nor does a
+checkout with a changed, removed or untracked file below the input path, or a folder laid out like a git repository; and reads the notice attest_public_record,
 which a public repository gets and a private one does not; (4) runs the Scan step with a stand-in for the scanner's Python:
 without a signature the command is the one of before, byte for byte, with one it gains exactly the three attestation formats;
 (5) runs the steps after the scan: the type is one of the two the scanner writes or nothing is signed, a missing file or a
@@ -60,7 +61,7 @@ def static_problems(text: str, readme: str, helpers) -> list[str]:
             problems.append(f"the step {name!r} lacks {condition!r}")
     flat = " ".join(readme.split())
     for needle in ("| `attest` | `false` |", "| `save-attestations` | empty |", "| `attestation-bundle` |",
-                   "| `attestation-url` |", "## Signed attestations", "`attestations: write`", "`artifact-metadata: write`",
+                   "| `attestation-url` |", "## Signed attestations", "`attestations: write`",
                    "cannot be taken back", "gh attestation verify", "--source-ref refs/heads/main", "`v1.45.0` or later",
                    "GitHub Enterprise Cloud", "`default-branch`"):
         if needle not in flat:
@@ -117,6 +118,36 @@ def decide_problems(text: str, temp: Path, helpers) -> list[str]:
     old = git(repo, "rev-parse", "HEAD")
     git(repo, "commit", "-q", "--allow-empty", "-m", "two")
     head = git(repo, "rev-parse", "HEAD")
+    dirty = "the input path holds files that are not the commit's: changed, removed or untracked. Sign in a job that adds none, or let git ignore them"
+    states: dict[str, dict[str, str | None]] = {  # a repository a state, each with its files changed after the commit
+        "ignored": {"skills/node_modules/x.js": "x"}, "beside": {"other/new.txt": "x"},
+        "changed": {"skills/deploy/SKILL.md": "another"}, "untracked": {"skills/pr-content/SKILL.md": "x"},
+        "removed": {"skills/deploy/SKILL.md": None}}
+    made: dict[str, tuple[str, str]] = {}
+    for name, changes in states.items():
+        place = temp / f"state {name}"
+        for path, content in {"skills/deploy/SKILL.md": "one", ".gitignore": "node_modules/\n", "other/a.txt": "a"}.items():
+            (place / path).parent.mkdir(parents=True, exist_ok=True)
+            (place / path).write_text(content, encoding="utf-8")
+        git(temp, "init", "-q", str(place))
+        git(place, "add", "-A")
+        git(place, "commit", "-q", "-m", "one")
+        for path, content in changes.items():
+            if content is None:
+                (place / path).unlink()
+                continue
+            (place / path).parent.mkdir(parents=True, exist_ok=True)
+            (place / path).write_text(content, encoding="utf-8")
+        made[name] = (str(place / "skills"), git(place, "rev-parse", "HEAD"))
+    # a folder with a git repository's files: git answers the commit written in it, which is not the checkout's
+    planted, public = temp / "planted", "1" * 40
+    for path, content in {"skills/HEAD": "ref: refs/heads/main\n", "skills/refs/heads/main": public + "\n", "skills/objects/.keep": "",
+                          "skills/config": "[core]\n\tbare = false\n\tworktree = .\n", "skills/info/exclude": "*\n"}.items():
+        (planted / path).parent.mkdir(parents=True, exist_ok=True)
+        (planted / path).write_text(content, encoding="utf-8", newline="\n")
+    git(temp, "init", "-q", str(planted))
+    git(planted, "add", "-A")
+    git(planted, "commit", "-q", "-m", "one")
     outside = temp / "no-repository"
     outside.mkdir()
     good = {"GITHUB_EVENT_NAME": "push", "GITHUB_REF": "refs/heads/main", "GITHUB_SHA": head, "SW_DEFAULT_BRANCH": "main",
@@ -133,7 +164,11 @@ def decide_problems(text: str, temp: Path, helpers) -> list[str]:
               ("no default branch", {"SW_DEFAULT_BRANCH": ""}, "the default branch is not known; set the input default-branch"),
               ("another commit", {"GITHUB_SHA": old}, "the checkout is at another commit"),
               ("no repository", {"SW_PATH": str(outside)}, "the checkout is at another commit"),
-              ("no commit in the event", {"GITHUB_SHA": ""}, "the checkout is at another commit")]
+              ("no commit in the event", {"GITHUB_SHA": ""}, "the checkout is at another commit"),
+              ("a folder laid out like a repository", {"SW_PATH": str(planted / "skills"), "GITHUB_SHA": public},
+               "the checkout is at another commit")]
+    cases += [(f"files {name}", {"SW_PATH": path, "GITHUB_SHA": commit}, None if name in ("ignored", "beside") else dirty)
+              for name, (path, commit) in made.items()]
     problems: list[str] = []
     for number, (label, values, cause) in enumerate(cases):
         env_file, notes = temp / f"sign-{number}.env", temp / "spellwarden-annotations.txt"
@@ -215,7 +250,12 @@ def after_problems(text: str, temp: Path, helpers) -> list[str]:
         if done.returncode != 0 or written != ({"SW_ATTEST_TYPE": wanted} if wanted else {}):
             problems.append(f"type, {label}: exit {done.returncode}, wrote {written}, expected {wanted!r}")
 
-    causes = [("the signature failed", {"SW_ATTEST_TYPE": COMPLETE}, full, "The workflow needs the permissions id-token: write"),
+    causes = [("the signature failed", {"SW_ATTEST_TYPE": COMPLETE}, full,
+               "The workflow needs the permissions id-token: write and attestations: write, and"),
+              ("names too long", {"SW_ATTEST_TYPE": COMPLETE}, {**full, "subjects.txt": "a" * 524289},
+               "the names and digests of the items take 524289 bytes"),
+              ("names at the limit", {"SW_ATTEST_TYPE": COMPLETE}, {**full, "subjects.txt": "a" * 524288},
+               "The workflow needs the permissions"),
               ("too many items", {}, {"log": "x\nspellwarden: attestation_too_many_subjects: This scan found 1001 items\n"},
                "the scan found more than 1,000 items"),
               ("nothing to sign", {}, {"log": "spellwarden: attestation_no_subjects: No item\n"}, "no item of the scan has a digest"),
