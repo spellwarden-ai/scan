@@ -128,6 +128,31 @@ def settings(text: bytes) -> Callable[[Path, str], str]:
     return change
 
 
+def extra_line_end(repo: Path, sha: str) -> str:
+    """The commit has Windows line endings, and a job writes one more carriage return to each line."""
+    text = b"---\r\nname: deploy\r\ndescription: >-\r\n  one\r\n---\r\n"
+    write(repo, **{"skills/deploy/SKILL.md": text})
+    git(repo, "commit", "-q", "-a", "-m", "windows")
+    write(repo, **{"skills/deploy/SKILL.md": text.replace(b"\r\n", b"\r\r\n")})
+    return git(repo, "rev-parse", "HEAD")
+
+
+def moved_key_file(repo: Path, sha: str) -> str:
+    """The same in the settings, where the extra line moves the path to a folder whose name starts with a line end."""
+    text = b"a2a:\r\n  keys: >-\r\n    node_modules/keys.json\r\n"
+    sha = settings(text)(repo, sha)
+    write(repo, **{".spellwarden/config.yml": text.replace(b"\r\n", b"\r\r\n")})
+    return sha
+
+
+def settings_in_lfs(repo: Path, sha: str) -> str:
+    text = b"a2a:\n  keys: node_modules/keys.json\n"
+    settings(b"version https://git-lfs.github.com/spec/v1\noid sha256:%s\nsize %d\n" % (
+        hashlib.sha256(text).hexdigest().encode(), len(text)))(repo, sha)
+    write(repo, **{".spellwarden/config.yml": text})
+    return git(repo, "rev-parse", "HEAD")
+
+
 def odd_key_file(repo: Path, sha: str) -> str:
     write(repo, **{"node_modules/keys,1.json": b"{}"})
     return settings(b"a2a:\n  keys: node_modules/keys,1.json\n")(repo, sha)
@@ -199,6 +224,9 @@ CASES: list[tuple[str, str, Callable[[Path, str], str | None] | None, str]] = [
         b"a2a:\n  keys: &a node_modules/keys.json\n", b"a2a:\n  ? !!str keys\n  : node_modules/keys.json\n",
         b"a2a:\n  cards: [&k keys]\n  *k : node_modules/keys.json\n", b"a2a: {}\n---\na2a: {keys: node_modules/keys.json}\n",
         "a2a: {keys: node_modules/keys.json}\n".encode("utf-16")))),
+    ("one carriage return more in each line", ".", extra_line_end, FILES + "skills/deploy/SKILL.md is changed"),
+    ("one carriage return more in the settings", ".", moved_key_file, FILES),
+    ("settings in Git LFS", ".", settings_in_lfs, FILES + "node_modules/keys.json is not in the commit"),
     ("a key file whose name holds a comma", ".", odd_key_file, FILES + "node_modules/keys,1.json is not in the commit"),
     ("a file where the commit has a submodule", ".", submodule_file, FILES + "skills/deploy/run.pyc is changed"),
     ("the word in a path, a comment and another key", ".", settings(b"# keys: >-\nexclude: ['docs/keys/**']\n"), "same"),
