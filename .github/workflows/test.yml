@@ -43,6 +43,8 @@ jobs:
         run: python3 .github/scripts/test_follow_links_input.py
       - name: The invite input, its check and the command with each value
         run: python3 .github/scripts/test_invite_input.py
+      - name: The attest and save-attestations inputs, when the Action signs, and what a failed signature does
+        run: python3 .github/scripts/test_attest_inputs.py
 
   fixtures:
     name: ${{ matrix.case }} on ${{ matrix.os }}

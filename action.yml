@@ -82,6 +82,14 @@ inputs:
     description: "The default branch, for scheduled runs whose event payload does not name it."
     required: false
     default: ""
+  attest:
+    description: "true signs the scan's result as an attestation on GitHub, on pushes, scheduled runs and manual runs of the default branch. The job needs `permissions: id-token: write, attestations: write, artifact-metadata: write`. On a public repository the signature is public and cannot be taken back."
+    required: false
+    default: "false"
+  save-attestations:
+    description: "Connected mode, Enterprise plan: a relative directory for the attestations Spellwarden signed for the admitted items of the scan. Empty saves none."
+    required: false
+    default: ""
   requirements-file:
     description: "Test hook only: an alternative hash-pinned requirements file. Leave it empty."
     required: false
@@ -103,6 +111,12 @@ outputs:
   dashboard-url:
     description: The address of the repository in your Spellwarden organisation when the results were uploaded, empty otherwise.
     value: ${{ steps.result.outputs.dashboard-url }}
+  attestation-bundle:
+    description: The path of the signed attestation's bundle, empty when nothing was signed.
+    value: ${{ steps.result.outputs.attestation-bundle }}
+  attestation-url:
+    description: The address of the signed attestation on GitHub, empty when nothing was signed.
+    value: ${{ steps.result.outputs.attestation-url }}
 
 runs:
   using: composite
@@ -126,6 +140,8 @@ runs:
         SW_ANALYZE: ${{ inputs.analyze }}
         SW_MODEL_ENDPOINT: ${{ inputs.model-endpoint }}
         SW_MODEL: ${{ inputs.model }}
+        SW_ATTEST: ${{ inputs.attest }}
+        SW_SAVE_ATTESTATIONS: ${{ inputs.save-attestations }}
         # SPELLWARDEN_MODEL_KEY, the analyzer's key, comes from the env of the step that uses the Action: no input takes it.
       run: |
         # The keys are masked before anything else runs, and no message below carries them.
@@ -151,6 +167,9 @@ runs:
           echo "SW_CONNECTED=false"
           echo "SW_DASHBOARD_URL="
           echo "SW_ANALYZE_RUN="
+          echo "SW_SIGN="
+          echo "SW_ATTEST_TYPE="
+          echo "SW_ATTEST_FAILED="
         } >> "$GITHUB_ENV"
         bad=""
         message=""
@@ -175,7 +194,8 @@ runs:
         # other inputs of this loop.
         for pair in "probe=$SW_PROBE" "probe-private=$SW_PROBE_PRIVATE" "comment=$SW_COMMENT" \
                     "sarif-upload=$SW_SARIF_UPLOAD" "telemetry=$SW_TELEMETRY" "upload=$SW_CONNECTED_UPLOAD" \
-                    "analyze=$SW_ANALYZE" "follow-links=$SW_FOLLOW_LINKS" "invite=$SW_INVITE"; do
+                    "analyze=$SW_ANALYZE" "follow-links=$SW_FOLLOW_LINKS" "invite=$SW_INVITE" \
+                    "attest=$SW_ATTEST"; do
           if [ -n "$bad" ]; then break; fi
           case "${pair#*=}" in
             true|false) ;;
@@ -203,6 +223,14 @@ runs:
           elif [ -n "$SW_MODEL" ] && [[ $SW_MODEL =~ $space_pattern ]]; then
             bad="model (expected the model name your endpoint expects, without spaces or line breaks)"
           fi
+        fi
+        # save-attestations is the scanner's --save-attestations (1.45.0): a directory below the working directory. A value
+        # that starts with a hyphen would be read as a flag, and one that leaves the workspace is refused.
+        if [ -z "$bad" ] && [ -n "$SW_SAVE_ATTESTATIONS" ]; then
+          case "/${SW_SAVE_ATTESTATIONS//\\//}/" in
+            //*|/-*|/~*|/[A-Za-z]:*|*/../*|*[[:cntrl:]]*)
+              bad="save-attestations (expected a relative directory below the working directory, without .. or line breaks)" ;;
+          esac
         fi
         if [ -n "$bad" ]; then
           message="The input $bad has a value the Action does not accept."
@@ -332,6 +360,47 @@ runs:
                 handle.write(f"{key}={value}\n")
         PY
 
+    - name: Decide whether to sign the attestation
+      if: env.SW_READY == 'true' && inputs.attest == 'true'
+      shell: bash
+      env:
+        SPELLWARDEN_MODEL_KEY: ""
+        SW_PATH: ${{ inputs.path }}
+        SW_DEFAULT_BRANCH: ${{ inputs.default-branch || github.event.repository.default_branch }}
+        # "true" or "false"; empty when the event does not say, as a scheduled run's may not.
+        SW_PRIVATE: ${{ github.event.repository.private }}
+      run: |
+        # Only content the default branch held at the run's commit is signed. Other events, such as workflow_run or
+        # issue_comment, can run on the default branch's ref over the files of a pull request's author.
+        cause=""
+        case "$GITHUB_EVENT_NAME" in
+          push|schedule|workflow_dispatch) ;;
+          *) cause="this run's event is another one" ;;
+        esac
+        if [ -z "$cause" ] && [ -z "$SW_DEFAULT_BRANCH" ]; then
+          cause="the default branch is not known; set the input default-branch"
+        fi
+        if [ -z "$cause" ] && [ "$GITHUB_REF" != "refs/heads/$SW_DEFAULT_BRANCH" ]; then
+          cause="this run is not on the default branch"
+        fi
+        if [ -z "$cause" ]; then
+          head="$(git -C "$SW_PATH" rev-parse --verify HEAD 2>/dev/null)" || head=""
+          if [ -z "$head" ] || [ "$head" != "$GITHUB_SHA" ]; then cause="the checkout is at another commit"; fi
+        fi
+        if [ -n "$cause" ]; then
+          echo "attest_skipped_event" >> "$RUNNER_TEMP/spellwarden-annotations.txt"  # for the Action's own tests (spec 7.4)
+          echo "::notice title=Spellwarden::attest_skipped_event: Signing is skipped. The attestation is signed only on pushes, scheduled runs and manual runs of the default branch, with the checkout at the commit of the run. Here $cause."
+          exit 0
+        fi
+        # Said before anything is signed, in every run: a public log cannot be edited.
+        if [ "$SW_PRIVATE" != "true" ]; then
+          unless=""
+          if [ "$SW_PRIVATE" != "false" ]; then unless="Unless this repository is private: "; fi
+          echo "attest_public_record" >> "$RUNNER_TEMP/spellwarden-annotations.txt"
+          echo "::notice title=Spellwarden::attest_public_record: ${unless}This attestation is public and cannot be taken back. A public log keeps the repository, the workflow, the branch, the commit and the digest of every attested item, and GitHub serves the statement, with the rule ids and counts of its findings, to anyone."
+        fi
+        echo "SW_SIGN=true" >> "$GITHUB_ENV"
+
     - name: Scan
       if: env.SW_READY == 'true'
       shell: bash
@@ -361,9 +430,12 @@ runs:
         SW_ANALYZE: ${{ inputs.analyze }}
         SW_MODEL_ENDPOINT: ${{ inputs.model-endpoint }}
         SW_MODEL: ${{ inputs.model }}
+        # Spellwarden's own attestations of the admitted items (scanner 1.45.0), checked by the Validate step.
+        SW_SAVE_ATTESTATIONS: ${{ inputs.save-attestations }}
       run: |
         out="$RUNNER_TEMP/spellwarden"
-        rm -f "$out.sarif" "$out.md" "$out.json"
+        rm -f "$out.sarif" "$out.md" "$out.json" \
+              "$out-scan.predicate.json" "$out-scan.type.txt" "$out-scan.subjects.txt" "$out-scan.log"
         args=(scan "$SW_PATH" --fail-on "$SW_FAIL_ON")
         if [ "$SW_LOCKED" = "true" ] || { [ "$SW_LOCKED" = "auto" ] && [ -f "$SW_PATH/.spellwarden/lock.json" ]; }; then
           args+=(--locked)
@@ -384,6 +456,8 @@ runs:
         fi
         # Only when the input is set; empty passes no flag, so the scanner's own settings decide and the command is as before.
         if [ -n "${SW_PRESET:-}" ]; then args+=(--preset "$SW_PRESET"); fi
+        # Only when the input is set.
+        if [ -n "${SW_SAVE_ATTESTATIONS:-}" ]; then args+=(--save-attestations "$SW_SAVE_ATTESTATIONS"); fi
         # The scanner ranks SPELLWARDEN_UPLOAD above `connected.upload` of the settings file. So only `upload: false` is
         # passed on; the default "true" is no override, and the file (or a SPELLWARDEN_UPLOAD the job sets) decides.
         if [ "$SW_CONNECTED_UPLOAD" = "false" ]; then export SPELLWARDEN_UPLOAD=false; fi
@@ -392,6 +466,13 @@ runs:
         if [ -n "$SW_DEFAULT_BRANCH" ]; then export SPELLWARDEN_DEFAULT_BRANCH="$SW_DEFAULT_BRANCH"; fi
         args+=(--format sarif --output "$out.sarif" --format markdown --output "$out.md"
                --format json --output "$out.json")
+        # Only when this run signs (SW_SIGN, set by the step above): the three files actions/attest takes, written by the
+        # scanner from one statement (1.45.0). The scanner's messages then also go to a file, which says why there is none.
+        if [ "${SW_SIGN:-}" = "true" ]; then
+          args+=(--format attestation-predicate --output "$out-scan.predicate.json"
+                 --format attestation-type --output "$out-scan.type.txt"
+                 --format attestation-subjects --output "$out-scan.subjects.txt")
+        fi
         # The text report names directories of the scanned revision, and a log line that starts with :: is a
         # workflow command (::error::, ::add-mask::, ::stop-commands::). It is printed only between a stop-commands
         # line and its random resume token, which the scanned revision cannot know (spec 6.13); with no token it is
@@ -405,8 +486,14 @@ runs:
           echo "::warning title=Spellwarden::The text report is not printed because no log token could be made; the job summary has the report."
         fi
         set +e
-        "$SW_PY" -I -m spellwarden_cli "${args[@]}"
-        code=$?
+        if [ "${SW_SIGN:-}" = "true" ]; then
+          "$SW_PY" -I -m spellwarden_cli "${args[@]}" 2>"$out-scan.log"
+          code=$?
+          cat "$out-scan.log" >&2
+        else
+          "$SW_PY" -I -m spellwarden_cli "${args[@]}"
+          code=$?
+        fi
         set -e
         if [ -n "$token" ]; then echo "::$token::"; fi
         "$SW_PY" -I - "$out.json" "$code" "$out.sarif" <<'PY'
@@ -524,12 +611,67 @@ runs:
           sed -n -E 's/^::notice title=Spellwarden::([a-z_]+): .*/\1/p' "$log" >> "$RUNNER_TEMP/spellwarden-annotations.txt"
         fi
 
+    - name: Read the attestation's type
+      if: env.SW_SIGN == 'true'
+      shell: bash
+      env:
+        SPELLWARDEN_MODEL_KEY: ""
+      run: |
+        # The scanner chooses the type: a scan that did not read everything (exit code 2) has its own, which a check for a
+        # complete scan does not match. Only the two known values go on.
+        files="$RUNNER_TEMP/spellwarden-scan"
+        type=""
+        if [ -s "$files.predicate.json" ] && [ -s "$files.subjects.txt" ] && [ -s "$files.type.txt" ]; then
+          type="$(tr -d '\r\n' < "$files.type.txt")"
+        fi
+        case "$type" in
+          https://spellwarden.ai/attestations/scan/v1|https://spellwarden.ai/attestations/scan-incomplete/v1)
+            echo "SW_ATTEST_TYPE=$type" >> "$GITHUB_ENV" ;;
+        esac
+
+    - name: Sign the attestation
+      id: attest
+      if: env.SW_SIGN == 'true' && env.SW_ATTEST_TYPE != ''
+      continue-on-error: true
+      uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6  # v4.2.2
+      env:
+        SPELLWARDEN_MODEL_KEY: ""
+      with:
+        subject-checksums: ${{ runner.temp }}/spellwarden-scan.subjects.txt
+        predicate-type: ${{ env.SW_ATTEST_TYPE }}
+        predicate-path: ${{ runner.temp }}/spellwarden-scan.predicate.json
+        show-summary: true
+
+    - name: Report a failed signature
+      if: env.SW_SIGN == 'true' && steps.attest.outcome != 'success'
+      shell: bash
+      env:
+        SPELLWARDEN_MODEL_KEY: ""
+      run: |
+        # A signature that was asked for and is missing fails the job: whoever checks it later would find none.
+        log="$RUNNER_TEMP/spellwarden-scan.log"
+        if [ -n "${SW_ATTEST_TYPE:-}" ]; then
+          why="Signing the attestation failed. The workflow needs the permissions id-token: write, attestations: write and artifact-metadata: write, and a private repository needs GitHub Enterprise Cloud. The log of the step before says more."
+        elif grep -q '^spellwarden: attestation_too_many_subjects: ' "$log" 2>/dev/null; then
+          why="Signing the attestation failed: the scan found more than 1,000 items with a digest, and one attestation covers at most 1,000. Scan narrower paths, each with its own attestation."
+        elif grep -q '^spellwarden: attestation_no_subjects: ' "$log" 2>/dev/null; then
+          why="Signing the attestation failed: no item of the scan has a digest, so there is nothing to sign. Check the input path, or leave attest off for a repository without skills, plugins and MCP servers."
+        else
+          why="Signing the attestation failed: the scan wrote no attestation. The log of the scan step says why."
+        fi
+        echo "attest_failed" >> "$RUNNER_TEMP/spellwarden-annotations.txt"
+        echo "::error title=Spellwarden::attest_failed: $why"
+        echo "SW_ATTEST_FAILED=true" >> "$GITHUB_ENV"
+
     - name: Result
       id: result
       if: always()
       shell: bash
       env:
         SPELLWARDEN_MODEL_KEY: ""
+        SW_ATTESTED: ${{ steps.attest.outcome }}
+        SW_BUNDLE: ${{ steps.attest.outputs.bundle-path }}
+        SW_ATTESTATION_URL: ${{ steps.attest.outputs.attestation-url }}
       run: |
         exit_code="${SW_EXIT:-2}"
         findings="${SW_FINDINGS:-0}"
@@ -541,11 +683,23 @@ runs:
         case "$connected" in true|false|fallback) ;; *) connected=false ;; esac
         dashboard="${SW_DASHBOARD_URL:-}"
         case "$dashboard" in ''|*[![:graph:]]*) dashboard="" ;; esac
+        bundle=""
+        attestation=""
+        if [ "${SW_ATTESTED:-}" = "success" ]; then
+          bundle="${SW_BUNDLE:-}"
+          attestation="${SW_ATTESTATION_URL:-}"
+        fi
+        case "$bundle" in *[[:cntrl:]]*) bundle="" ;; esac
+        case "$attestation" in *[![:graph:]]*) attestation="" ;; esac
         {
           echo "exit-code=$exit_code"
           echo "findings=$findings"
           echo "sarif-file=$sarif"
           echo "connected=$connected"
           echo "dashboard-url=$dashboard"
+          echo "attestation-bundle=$bundle"
+          echo "attestation-url=$attestation"
         } >> "$GITHUB_OUTPUT"
+        # The output exit-code stays the scan's. A failed signature fails the job even when the scan passed.
+        if [ "${SW_ATTEST_FAILED:-}" = "true" ] && [ "$exit_code" = "0" ]; then exit 2; fi
         exit "$exit_code"
