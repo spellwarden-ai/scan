@@ -117,6 +117,13 @@ def linked(repo: Path, sha: str) -> None:
     (repo / "skills/deploy/SKILL.md").symlink_to("../../node_modules/x.md")
 
 
+def names_a_key_file(repo: Path, sha: str) -> str:
+    write(repo, **{".spellwarden/config.yml": b"a2a:\n  keys: './node_modules/keys.json'  # ours\n", "node_modules/keys.json": b"{}"})
+    git(repo, "add", "-f", ".spellwarden/config.yml")
+    git(repo, "commit", "-q", "-m", "settings")
+    return git(repo, "rev-parse", "HEAD")
+
+
 def submodule(repo: Path, sha: str) -> str:
     evil(repo.parent / "sub-source")
     git(repo, "submodule", "add", "-q", str(repo.parent / "sub-source"), "skills/sub")
@@ -153,6 +160,9 @@ CASES: list[tuple[str, str, Callable[[Path, str], str | None] | None, str]] = [
      FILES + ".spellwarden/config.yml is not in the commit"),
     ("an ignored baseline below the path", "skills", writes(**{"skills/.spellwarden/baseline.yml": b"x"}),
      FILES + "skills/.spellwarden/baseline.yml is not in the commit"),
+    ("an ignored key file the settings name", ".", names_a_key_file, FILES + "node_modules/keys.json is not in the commit"),
+    ("a `.git` that is no repository", "skills/deploy", lambda repo, sha: (repo / "skills/.git").mkdir(),
+     "the input path lies in a git repository inside another one"),
     ("an archive's repository with a replace ref", "dist", replaced, "the input path lies in a git repository inside another one"),
     ("an archive's repository with a forged commit", "dist", forged_commit, "the input path lies in a git repository inside another one"),
     ("the programs of an archive's repository", "dist", programs, "the input path lies in a git repository inside another one"),
