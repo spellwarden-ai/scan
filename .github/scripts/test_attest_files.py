@@ -127,6 +127,16 @@ def settings(text: bytes) -> Callable[[Path, str], str]:
     return change
 
 
+def cache_repository(repo: Path, sha: str) -> None:
+    write(repo, **{"skills/deploy/__pycache__/run.cpython-312.pyc": b"x", ".git/info/exclude": b"__pycache__/\n"})
+    git(repo / "skills/deploy/__pycache__", "init", "-q")
+
+
+def linked_cache(repo: Path, sha: str) -> None:
+    write(repo, **{"node_modules/c/run.cpython-312.pyc": b"x", ".git/info/exclude": b"__pycache__\n"})
+    (repo / "skills/deploy/__pycache__").symlink_to("../../node_modules/c")
+
+
 def submodule(repo: Path, sha: str) -> str:
     evil(repo.parent / "sub-source")
     git(repo, "submodule", "add", "-q", str(repo.parent / "sub-source"), "skills/sub")
@@ -173,7 +183,9 @@ CASES: list[tuple[str, str, Callable[[Path, str], str | None] | None, str]] = [
       for at, form in enumerate((
           b"  keys:\n    node_modules/keys.json\n", b"  keys: >-\n    node_modules/keys.json\n", b"  keys: |-\n    node_modules/keys.json\n",
           b'  keys: "node_modules\\x2fkeys.json"\n', b"  ? keys\n  : node_modules/keys.json\n", b'  keys: "node_modules/\n    keys.json"\n',
-          b"  keys: node_modules/\n    keys.json\n", b'  "k\\u0065ys": node_modules/keys.json\n', b"  keys: &a node_modules/keys.json\n"))),
+          b"  keys: node_modules/\n    keys.json\n", b'  "k\\u0065ys": node_modules/keys.json\n', b"  keys: &a node_modules/keys.json\n",
+          b"  # x\r  keys: node_modules/keys.json\n", b"  # x\xc2\x85  keys: node_modules/keys.json\n",
+          b"  # x\xe2\x80\xa8  keys: node_modules/keys.json\n"))),
     ("the word in a path, a comment and another key", ".", settings(b"# keys: >-\nexclude: ['docs/keys/**']\n"), "same"),
     ("a compiled file in the cache of a commit's folder", ".", writes(**{"skills/deploy/__pycache__/run.cpython-312.pyc": b"x"}),
      FILES + "skills/deploy/__pycache__/run.cpython-312.pyc is not in the commit, and the scanner reads it"),
@@ -181,6 +193,10 @@ CASES: list[tuple[str, str, Callable[[Path, str], str | None] | None, str]] = [
      FILES + "skills/__pycache__/a.PYC is not in the commit"),
     ("a compiled file beside a file of the commit", "skills/deploy", writes(**{"skills/deploy/run.pyc": b"x"}),
      FILES + "skills/deploy/run.pyc is not in the commit"),
+    ("a compiled file in a cache that is a repository", ".", cache_repository,
+     FILES + "skills/deploy/__pycache__/run.cpython-312.pyc is not in the commit"),
+    ("a compiled file through a linked cache", ".", None if WINDOWS else linked_cache,
+     "same" if WINDOWS else FILES + "skills/deploy/__pycache__/run.cpython-312.pyc is not in the commit"),
     ("compiled files of ignored packages", ".", writes(**{"node_modules/x/__pycache__/a.pyc": b"x", "node_modules/a.pyc": b"x"}), "same"),
     ("a `.git` that is no repository", "skills/deploy", lambda repo, sha: (repo / "skills/.git").mkdir(),
      "the input path lies in a git repository inside another one"),
