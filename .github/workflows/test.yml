@@ -989,6 +989,17 @@ jobs:
           print(f"{os.environ['CASE']}: the dashboard line is {'there' if has_line else 'left out'}, as expected.")
           PY
 
+  attest-files-check:
+    # The check that decides whether a run is signed, where paths, links and line endings differ; the offline job runs it on Linux.
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4.4.0
+      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97  # v7.0.0
+        with:
+          python-version: "3.12"
+      - name: Only the files of the run's commit are signed
+        run: python .github/scripts/test_attest_files.py
+
   attest-files:
     # The three files the Action hands to actions/attest (scanner 1.45.0), written by the pinned scanner itself.
     # Nothing is signed here: a run that signs writes to a public log, and this workflow also runs on pull requests.
