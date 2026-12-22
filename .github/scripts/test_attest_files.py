@@ -201,6 +201,8 @@ def main() -> int:
         expect("no commit", ask(repo, "", repo, temp / "p"), "the checkout is at another commit")
         expect("no folder", ask(repo / "none", sha, repo, temp / "p"), "git cannot read a checkout")
         expect("a repository named by the environment", ask(repo, sha, repo, temp / "p", GIT_DIR=str(repo / ".git")), "git cannot read a checkout")
+        # git's own switch for its tests: every folder counts as another user's, as the checkout of a container job can be
+        expect("a checkout of another user", ask(repo, sha, repo, temp / "p", GIT_TEST_ASSUME_DIFFERENT_OWNER="1"), "same")
         if not WINDOWS:
             (temp / "link").symlink_to(repo / "skills")
             expect("a path that is a link", ask(temp / "link", sha, repo, temp / "p"), "same")

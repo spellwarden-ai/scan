@@ -44,6 +44,10 @@ def run(text: str, temp: Path, project: Path, helpers, attest) -> dict[str, str]
 
 def main() -> int:
     helpers, attest = load("test_analyze_inputs"), load("test_attest_inputs")
+    theirs = importlib.util.find_spec("spellwarden_cli.attest_files")
+    if theirs is None or Path(theirs.origin).read_text(encoding="utf-8") != (HERE.parents[1] / "attest_files.py").read_text(encoding="utf-8"):
+        print("FAIL attest_files.py is not the file the pinned scanner carries as spellwarden_cli/attest_files.py")
+        return 1
     text = (HERE.parents[1] / "action.yml").read_text(encoding="utf-8")
     problems: list[str] = []
     with tempfile.TemporaryDirectory() as directory:
