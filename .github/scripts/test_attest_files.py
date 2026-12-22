@@ -127,6 +127,18 @@ def settings(text: bytes) -> Callable[[Path, str], str]:
     return change
 
 
+def odd_key_file(repo: Path, sha: str) -> str:
+    write(repo, **{"node_modules/keys,1.json": b"{}"})
+    return settings(b"a2a:\n  keys: node_modules/keys,1.json\n")(repo, sha)
+
+
+def submodule_file(repo: Path, sha: str) -> str:
+    git(repo, "update-index", "--add", "--cacheinfo", f"160000,{sha},skills/deploy/run.pyc")
+    git(repo, "commit", "-q", "-m", "a submodule that is named like a compiled file")
+    write(repo, **{"skills/deploy/run.pyc": b"x"})
+    return git(repo, "rev-parse", "HEAD")
+
+
 def cache_repository(repo: Path, sha: str) -> None:
     write(repo, **{"skills/deploy/__pycache__/run.cpython-312.pyc": b"x", ".git/info/exclude": b"__pycache__/\n"})
     git(repo / "skills/deploy/__pycache__", "init", "-q")
@@ -184,8 +196,12 @@ CASES: list[tuple[str, str, Callable[[Path, str], str | None] | None, str]] = [
           b"  keys:\n    node_modules/keys.json\n", b"  keys: >-\n    node_modules/keys.json\n", b"  keys: |-\n    node_modules/keys.json\n",
           b'  keys: "node_modules\\x2fkeys.json"\n', b"  ? keys\n  : node_modules/keys.json\n", b'  keys: "node_modules/\n    keys.json"\n',
           b"  keys: node_modules/\n    keys.json\n", b'  "k\\u0065ys": node_modules/keys.json\n', b"  keys: &a node_modules/keys.json\n",
+          b'  ? "ke\\\n     ys"\n  : node_modules/keys.json\n', b"  ? !!str keys\n  : node_modules/keys.json\n",
+          b"  cards: [&k keys]\n  *k : node_modules/keys.json\n",
           b"  # x\r  keys: node_modules/keys.json\n", b"  # x\xc2\x85  keys: node_modules/keys.json\n",
           b"  # x\xe2\x80\xa8  keys: node_modules/keys.json\n"))),
+    ("a key file whose name holds a comma", ".", odd_key_file, FILES + "node_modules/keys,1.json is not in the commit"),
+    ("a file where the commit has a submodule", ".", submodule_file, FILES + "skills/deploy/run.pyc is changed"),
     ("the word in a path, a comment and another key", ".", settings(b"# keys: >-\nexclude: ['docs/keys/**']\n"), "same"),
     ("a compiled file in the cache of a commit's folder", ".", writes(**{"skills/deploy/__pycache__/run.cpython-312.pyc": b"x"}),
      FILES + "skills/deploy/__pycache__/run.cpython-312.pyc is not in the commit, and the scanner reads it"),
