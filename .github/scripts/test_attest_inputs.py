@@ -3,7 +3,8 @@ outputs, the pinned actions/attest with the files it takes, and the README; (2) 
 values; (3) runs the step that decides on signing in a real git repository, as a push, a scheduled run and a manual run of the
 default branch, which sign, and as every other event, another branch, a tag, a checkout at another commit and a run whose
 default branch is not known, which do not, with the notice attest_skipped_event; nor does a
-checkout with a changed, removed or untracked file below the input path, or a folder laid out like a git repository; and reads the notice attest_public_record,
+checkout with a changed, removed or untracked file below the input path, a folder laid out like a git repository, or a check of
+the files that crashes (test_attest_files.py has the cases of that check); and reads the notice attest_public_record,
 which a public repository gets and a private one does not; (4) runs the Scan step with a stand-in for the scanner's Python:
 without a signature the command is the one of before, byte for byte, with one it gains exactly the three attestation formats;
 (5) runs the steps after the scan: the type is one of the two the scanner writes or nothing is signed, a missing file or a
@@ -116,9 +117,16 @@ def decide_problems(text: str, temp: Path, helpers) -> list[str]:
     git(repo, "init", "-q")
     git(repo, "commit", "-q", "--allow-empty", "-m", "one")
     old = git(repo, "rev-parse", "HEAD")
-    git(repo, "commit", "-q", "--allow-empty", "-m", "two")
+    (repo / "sub" / "a.md").write_text("a", encoding="utf-8")
+    git(repo, "add", "-A")
+    git(repo, "commit", "-q", "-m", "two")
     head = git(repo, "rev-parse", "HEAD")
-    dirty = "the input path holds files that are not the commit's: changed, removed or untracked. Sign in a job that adds none, or let git ignore them"
+    unreadable = ("git cannot read a checkout of this repository at the input path. In a container job, allow it with git's setting "
+                  "safe.directory")
+    dirty = {name: f"the input path holds files that are not the commit's: skills/{path} is {what}. Sign in a job that changes none, or "
+                   "let git ignore the ones a build adds"
+             for name, path, what in (("changed", "deploy/SKILL.md", "changed"), ("untracked", "pr-content/SKILL.md", "untracked"),
+                                      ("removed", "deploy/SKILL.md", "removed"))}
     states: dict[str, dict[str, str | None]] = {  # a repository a state, each with its files changed after the commit
         "ignored": {"skills/node_modules/x.js": "x"}, "beside": {"other/new.txt": "x"},
         "changed": {"skills/deploy/SKILL.md": "another"}, "untracked": {"skills/pr-content/SKILL.md": "x"},
@@ -151,7 +159,7 @@ def decide_problems(text: str, temp: Path, helpers) -> list[str]:
     outside = temp / "no-repository"
     outside.mkdir()
     good = {"GITHUB_EVENT_NAME": "push", "GITHUB_REF": "refs/heads/main", "GITHUB_SHA": head, "SW_DEFAULT_BRANCH": "main",
-            "SW_PATH": str(repo), "SW_PRIVATE": "false"}
+            "SW_PATH": str(repo), "SW_PRIVATE": "false", "SW_BASE_PY": sys.executable, "GITHUB_ACTION_PATH": str(ROOT)}
     cases = [("a push", {}, None)]
     cases += [(f"a {event} run", {"GITHUB_EVENT_NAME": event}, None) for event in ("schedule", "workflow_dispatch")]
     cases += [("a subdirectory", {"SW_PATH": str(repo / "sub")}, None),
@@ -163,11 +171,11 @@ def decide_problems(text: str, temp: Path, helpers) -> list[str]:
               ("a tag named like the branch", {"GITHUB_REF": "refs/tags/main"}, "this run is not on the default branch"),
               ("no default branch", {"SW_DEFAULT_BRANCH": ""}, "the default branch is not known; set the input default-branch"),
               ("another commit", {"GITHUB_SHA": old}, "the checkout is at another commit"),
-              ("no repository", {"SW_PATH": str(outside)}, "the checkout is at another commit"),
+              ("no repository", {"SW_PATH": str(outside)}, unreadable),
               ("no commit in the event", {"GITHUB_SHA": ""}, "the checkout is at another commit"),
-              ("a folder laid out like a repository", {"SW_PATH": str(planted / "skills"), "GITHUB_SHA": public},
-               "the checkout is at another commit")]
-    cases += [(f"files {name}", {"SW_PATH": path, "GITHUB_SHA": commit}, None if name in ("ignored", "beside") else dirty)
+              ("a folder laid out like a repository", {"SW_PATH": str(planted / "skills"), "GITHUB_SHA": public}, unreadable),
+              ("a check that crashes", {"SW_BASE_PY": "false"}, "the files of the checkout could not be checked")]
+    cases += [(f"files {name}", {"SW_PATH": path, "GITHUB_SHA": commit}, dirty.get(name))
               for name, (path, commit) in made.items()]
     problems: list[str] = []
     for number, (label, values, cause) in enumerate(cases):

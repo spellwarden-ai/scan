@@ -45,6 +45,8 @@ jobs:
         run: python3 .github/scripts/test_invite_input.py
       - name: The attest and save-attestations inputs, when the Action signs, and what a failed signature does
         run: python3 .github/scripts/test_attest_inputs.py
+      - name: Only the files of the run's commit are signed, whatever the workspace's .git says
+        run: python3 .github/scripts/test_attest_files.py
 
   fixtures:
     name: ${{ matrix.case }} on ${{ matrix.os }}

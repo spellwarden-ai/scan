@@ -384,18 +384,10 @@ runs:
           cause="this run is not on the default branch"
         fi
         if [ -z "$cause" ]; then
-          # A folder with HEAD, objects and refs of its own is a repository to git, and a commit can hold one. So the
-          # repository must be a .git directory, whatever this git's safe.bareRepository can do.
-          at() { git -c safe.bareRepository=explicit -c core.fsmonitor=false -C "$SW_PATH" "$@" 2>/dev/null; }
-          where="$(at rev-parse --absolute-git-dir)" || where=""
-          head="$(at rev-parse --verify HEAD)" || head=""
-          case "$where/" in */.git/*) ;; *) head="" ;; esac
-          if [ -z "$head" ] || [ "$head" != "$GITHUB_SHA" ]; then
-            cause="the checkout is at another commit"
-          elif ! differs="$(at status --porcelain --untracked-files=all --ignore-submodules=none -- .)" || [ -n "$differs" ]; then
-            # The scanner reads changed and untracked files too, so they would be signed as the commit's.
-            cause="the input path holds files that are not the commit's: changed, removed or untracked. Sign in a job that adds none, or let git ignore them"
-          fi
+          # The scanner reads changed and untracked files too, and they would be signed as the commit's. attest_files.py
+          # hashes every file and trusts the commit id alone, not what a .git in the workspace says.
+          said="$("$SW_BASE_PY" -I "$GITHUB_ACTION_PATH/attest_files.py" "$SW_PATH" "$GITHUB_SHA" | tr -d '\r')" || true
+          if [ "$said" != "same" ]; then cause="${said:-the files of the checkout could not be checked}"; fi
         fi
         if [ -n "$cause" ]; then
           echo "attest_skipped_event" >> "$RUNNER_TEMP/spellwarden-annotations.txt"  # for the Action's own tests
