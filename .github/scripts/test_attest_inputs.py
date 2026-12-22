@@ -159,7 +159,7 @@ def decide_problems(text: str, temp: Path, helpers) -> list[str]:
     outside = temp / "no-repository"
     outside.mkdir()
     good = {"GITHUB_EVENT_NAME": "push", "GITHUB_REF": "refs/heads/main", "GITHUB_SHA": head, "SW_DEFAULT_BRANCH": "main",
-            "SW_PATH": str(repo), "SW_PRIVATE": "false", "SW_BASE_PY": sys.executable, "GITHUB_ACTION_PATH": str(ROOT)}
+            "SW_PATH": str(repo), "SW_PRIVATE": "false", "SW_PY": sys.executable, "GITHUB_ACTION_PATH": str(ROOT)}
     cases = [("a push", {}, None)]
     cases += [(f"a {event} run", {"GITHUB_EVENT_NAME": event}, None) for event in ("schedule", "workflow_dispatch")]
     cases += [("a subdirectory", {"SW_PATH": str(repo / "sub")}, None),
@@ -174,7 +174,7 @@ def decide_problems(text: str, temp: Path, helpers) -> list[str]:
               ("no repository", {"SW_PATH": str(outside)}, unreadable),
               ("no commit in the event", {"GITHUB_SHA": ""}, "the checkout is at another commit"),
               ("a folder laid out like a repository", {"SW_PATH": str(planted / "skills"), "GITHUB_SHA": public}, unreadable),
-              ("a check that crashes", {"SW_BASE_PY": "false"}, "the files of the checkout could not be checked")]
+              ("a check that crashes", {"SW_PY": "false"}, "the files of the checkout could not be checked")]
     cases += [(f"files {name}", {"SW_PATH": path, "GITHUB_SHA": commit}, dirty.get(name))
               for name, (path, commit) in made.items()]
     problems: list[str] = []

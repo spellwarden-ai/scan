@@ -386,7 +386,7 @@ runs:
         if [ -z "$cause" ]; then
           # The scanner reads changed and untracked files too, and they would be signed as the commit's. attest_files.py
           # hashes every file and trusts the commit id alone, not what a .git in the workspace says.
-          said="$("$SW_BASE_PY" -I "$GITHUB_ACTION_PATH/attest_files.py" "$SW_PATH" "$GITHUB_SHA" | tr -d '\r')" || true
+          said="$("$SW_PY" -I "$GITHUB_ACTION_PATH/attest_files.py" "$SW_PATH" "$GITHUB_SHA" | tr -d '\r')" || true
           if [ "$said" != "same" ]; then cause="${said:-the files of the checkout could not be checked}"; fi
         fi
         if [ -n "$cause" ]; then

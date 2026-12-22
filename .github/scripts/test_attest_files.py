@@ -3,7 +3,8 @@
 nothing else is: a changed, removed, added or untracked file; one hidden by a flag of the index, by an ignore rule or by leaving
 the index; a `.git` an archive brought, whose commit is another one's under the run's commit id, by a replace ref or by a forged
 object; and an ignored settings file the scanner would read. It also proves that no hook and no filter program of such a `.git`
-runs. Usage: python3 .github/scripts/test_attest_files.py. Standard library only; needs git."""
+runs. Usage: python3 .github/scripts/test_attest_files.py, with the Python the pinned scanner is installed in (the check reads the
+settings with the scanner's loader); needs git."""
 from __future__ import annotations
 
 import hashlib
@@ -185,21 +186,19 @@ CASES: list[tuple[str, str, Callable[[Path, str], str | None] | None, str]] = [
      FILES + ".spellwarden/config.yml is not in the commit"),
     ("an ignored baseline below the path", "skills", writes(**{"skills/.spellwarden/baseline.yml": b"x"}),
      FILES + "skills/.spellwarden/baseline.yml is not in the commit"),
-    *((f"an ignored key file the settings name, form {at}", ".", settings(b"a2a:\n  cards: []\n" + form),
+    *((f"an ignored key file the settings name, form {at}", ".", settings(b"a2a:\n" + form),
        FILES + "node_modules/keys.json is not in the commit") for at, form in enumerate((
            b"  keys: './node_modules/keys.json'  # ours\n", b"  keys: node_modules/keys.json\r\n  agents: []\r\n",
-           b'  "keys": "node_modules/keys.json"\n'))),
-    ("a key file in a flow mapping", ".", settings(b"a2a: {cards: [], keys: node_modules/keys.json, agents: []}\n"),
-     FILES + "node_modules/keys.json is not in the commit"),
-    *((f"a key file in a form that is not read, {at}", ".", settings(b"a2a:\n" + form), "the settings name the key file of a2a.keys in a form")
-      for at, form in enumerate((
-          b"  keys:\n    node_modules/keys.json\n", b"  keys: >-\n    node_modules/keys.json\n", b"  keys: |-\n    node_modules/keys.json\n",
-          b'  keys: "node_modules\\x2fkeys.json"\n', b"  ? keys\n  : node_modules/keys.json\n", b'  keys: "node_modules/\n    keys.json"\n',
-          b"  keys: node_modules/\n    keys.json\n", b'  "k\\u0065ys": node_modules/keys.json\n', b"  keys: &a node_modules/keys.json\n",
-          b'  ? "ke\\\n     ys"\n  : node_modules/keys.json\n', b"  ? !!str keys\n  : node_modules/keys.json\n",
-          b"  cards: [&k keys]\n  *k : node_modules/keys.json\n",
-          b"  # x\r  keys: node_modules/keys.json\n", b"  # x\xc2\x85  keys: node_modules/keys.json\n",
-          b"  # x\xe2\x80\xa8  keys: node_modules/keys.json\n"))),
+           b'  "keys": "node_modules/keys.json"\n', b"  {cards: [], keys: node_modules/keys.json, agents: []}\n",
+           b"  keys:\n    node_modules/keys.json\n", b"  keys: >-\n    node_modules/keys.json\n", b"  keys: |-\n    node_modules/keys.json\n",
+           b'  keys: "node_modules\\x2fkeys.json"\n', b"  ? keys\n  : node_modules/keys.json\n", b'  "k\\u0065ys": node_modules/keys.json\n',
+           b'  ? "ke\\\n     ys"\n  : node_modules/keys.json\n', b"  {?keys : node_modules/keys.json}\n",
+           b"  # x\r  keys: node_modules/keys.json\n", b"  # x\xc2\x85  keys: node_modules/keys.json\n",
+           b"  # x\xe2\x80\xa8  keys: node_modules/keys.json\n"))),
+    *((f"settings the scanner refuses, {at}", ".", settings(form), "the scanner cannot read the settings") for at, form in enumerate((
+        b"a2a:\n  keys: &a node_modules/keys.json\n", b"a2a:\n  ? !!str keys\n  : node_modules/keys.json\n",
+        b"a2a:\n  cards: [&k keys]\n  *k : node_modules/keys.json\n", b"a2a: {}\n---\na2a: {keys: node_modules/keys.json}\n",
+        "a2a: {keys: node_modules/keys.json}\n".encode("utf-16")))),
     ("a key file whose name holds a comma", ".", odd_key_file, FILES + "node_modules/keys,1.json is not in the commit"),
     ("a file where the commit has a submodule", ".", submodule_file, FILES + "skills/deploy/run.pyc is changed"),
     ("the word in a path, a comment and another key", ".", settings(b"# keys: >-\nexclude: ['docs/keys/**']\n"), "same"),
