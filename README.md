@@ -383,6 +383,7 @@ The Action's version is the scanner's:
 | `v1.20.0` | runs `spellwarden` 1.20.0 and adds `follow-links` |
 | `v1.26.0` | runs `spellwarden` 1.26.0 and adds `invite` |
 | `v1.45.0` | runs `spellwarden` 1.45.0 and adds `attest` and `save-attestations` |
+| `v1.46.0` | runs `spellwarden` 1.46.0; with `attest`, the check before signing takes `git` only from outside the whole checkout |
 
 The table names the releases that changed the Action itself or how it connects, and the first ones. Every other release `vX.Y.Z` runs `spellwarden` X.Y.Z, and the scanner's [changelog](https://github.com/spellwarden-ai/spellwarden/blob/main/CHANGELOG.md) says what changed.
 
