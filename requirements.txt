@@ -1,6 +1,6 @@
-# Written by spellwarden-ai/spellwarden scripts/release-wrappers.py for 1.45.1. Do not edit by hand.
-spellwarden==1.45.1 \
-    --hash=sha256:1d3d4b0e9277c5144635af4679a48abb905c308a1b45b269a7f1c5d6d54943d6
+# Written by spellwarden-ai/spellwarden scripts/release-wrappers.py for 1.46.0. Do not edit by hand.
+spellwarden==1.46.0 \
+    --hash=sha256:14f9d9c3ec56ba2c5bc21677c1e54aa2ce1f3d705c4993b29b30dac0d9bf53ea
 cffi==2.1.1 ; platform_python_implementation != 'PyPy' \
     --hash=sha256:046bfc24911b37851ee1b51aab8bffe713d89c68c6a057b09484ce9fd5f69b4e \
     --hash=sha256:06c72bb76605a4b0cd0aad6930b69d4baf7dd5d806cfc409b824191099700e66 \

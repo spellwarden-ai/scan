@@ -44,7 +44,11 @@ jobs:
       - name: The invite input, its check and the command with each value
         run: python3 .github/scripts/test_invite_input.py
       - name: The attest and save-attestations inputs, when the Action signs, and what a failed signature does
-        run: python3 .github/scripts/test_attest_inputs.py
+        # With the pinned scanner: since 1.46.0 attest_files.py finds git with the scanner's own code, as in every run that signs.
+        run: |
+          python3 -m venv "$RUNNER_TEMP/scanner"
+          "$RUNNER_TEMP/scanner/bin/python" -m pip install --disable-pip-version-check --quiet --require-hashes --only-binary :all: -r requirements.txt
+          "$RUNNER_TEMP/scanner/bin/python" .github/scripts/test_attest_inputs.py
 
   fixtures:
     name: ${{ matrix.case }} on ${{ matrix.os }}

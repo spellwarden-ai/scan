@@ -9,7 +9,8 @@ which a public repository gets and a private one does not; (4) runs the Scan ste
 without a signature the command is the one of before, byte for byte, with one it gains exactly the three attestation formats;
 (5) runs the steps after the scan: the type is one of the two the scanner writes or nothing is signed, a missing file or a
 failed signature is the error attest_failed with its cause, and the result keeps the scan's exit code in the output while the
-job fails. Usage: python3 .github/scripts/test_attest_inputs.py [ACTION_FILE]. Standard library only; needs bash and git."""
+job fails. Usage: python3 .github/scripts/test_attest_inputs.py [ACTION_FILE], with the
+Python the pinned scanner is installed in (attest_files.py finds git with the scanner's code). Needs bash and git."""
 from __future__ import annotations
 
 import importlib.util
