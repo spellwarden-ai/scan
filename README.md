@@ -17,7 +17,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@<sha>   # the defaults (depth 1, persisted credentials) let the scanner fetch the base commit
-      - uses: spellwarden-ai/scan@<sha>  # v1.0.0
+      - uses: spellwarden-ai/scan@<sha>  # v1.45.1
 ```
 
 Pin the Action by the commit of a release tag, as above, never by a branch. "Verifying a release" below shows how to check that the commit is the signed release.
@@ -90,13 +90,13 @@ The outputs are set even when the job fails before the scan (`2`, `0`, empty, `f
 The lock file `.spellwarden/lock.json` records a hash of every skill, configuration document and plugin source the scanner found. With the lock committed, any change to them shows up as a failed check (exit code `3`) until someone reviews it and updates the lock. Create or update it with:
 
 ```sh
-pipx run spellwarden==1.5.0 lock
+pipx run spellwarden==1.45.1 lock
 ```
 
 The baseline `.spellwarden/baseline.yml` records findings your team accepted, each with a reason, the date it was added and an expiry date (at most 365 days, and 30 days for the rules that indicate malicious intent). Accepted findings stay visible in every report, marked as accepted. To accept every current finding once, when you adopt the Action:
 
 ```sh
-pipx run spellwarden==1.5.0 baseline add --all --reason "Accepted when we adopted Spellwarden" --days 90
+pipx run spellwarden==1.45.1 baseline add --all --reason "Accepted when we adopted Spellwarden" --days 90
 ```
 
 Since 1.32.0 the scanner also accepts, by default, the findings of a short list of exact lines from published skills that Spellwarden reviewed as harmless. They stay in every report, marked as reviewed lines, and never fail the check; see [Reviewed lines](https://github.com/spellwarden-ai/spellwarden#reviewed-lines). To count them like any other finding, set `SPELLWARDEN_REVIEWED=false` in the job, or `reviewed: false` in `.spellwarden/config.yml` (on a pull request, the file of the base commit). In connected mode, a reviewed finding reopened in the dashboard fails the check for that repository.
@@ -132,7 +132,7 @@ Private addresses (`10.0.0.0/8` and the like) are refused unless `probe-private:
 With `preset` (`v1.18.0` or later) the Action passes `--preset` to the scanner, which then changes the severity of named rules, or leaves a rule's findings out of the reports:
 
 ```yaml
-      - uses: spellwarden-ai/scan@<sha>  # v1.18.0
+      - uses: spellwarden-ai/scan@<sha>  # v1.45.1
         with:
           preset: strict
 ```
@@ -151,7 +151,7 @@ The scanner also judges the files that give instructions to a coding agent, such
 With `follow-links: true` (`v1.20.0` or later) the Action passes `--follow-links` to the scanner, which then follows the link and judges those files:
 
 ```yaml
-      - uses: spellwarden-ai/scan@<sha>  # v1.20.0
+      - uses: spellwarden-ai/scan@<sha>  # v1.45.1
         with:
           follow-links: true
 ```
@@ -168,7 +168,7 @@ The lock file does not record the argument. A job with `locked` on (`true`, or `
 Off by default. With `analyze: true` (`v1.17.0` or later), the scanner also sends each skill's `SKILL.md` and scripts to an OpenAI-compatible endpoint you name, with your key, for an advisory review in eight categories, such as instruction override, data exfiltration and credential access.
 
 ```yaml
-      - uses: spellwarden-ai/scan@<sha>  # v1.17.0
+      - uses: spellwarden-ai/scan@<sha>  # v1.45.1
         env:
           SPELLWARDEN_MODEL_KEY: ${{ secrets.MODEL_KEY }}   # any secret name; the variable name is fixed
         with:
@@ -205,7 +205,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@<sha>
-      - uses: spellwarden-ai/scan@<sha>  # v1.45.0
+      - uses: spellwarden-ai/scan@<sha>  # v1.45.1
         with:
           attest: true
 ```
@@ -213,6 +213,7 @@ jobs:
 - **What is signed.** One statement for the run: the digest of every skill, plugin and MCP server the scan identified, with the rule ids and counts of its findings. A run with findings is signed too, and so is one that did not read everything (exit code `2`), under a type of its own that a check for a complete scan does not match. A signature is not a pass: read the counts.
 - **When it signs.** Only on `push`, `schedule` and `workflow_dispatch`, on the default branch, with a complete checkout at the commit of the run and no changed, removed or untracked file below `path`. The Action hashes every file there and compares it with the commit, so a sparse checkout is not signed. Files that git ignores do not count, except the ones the scanner reads all the same: `.spellwarden/config.yml`, `baseline.yml` and `lock.json`, the key file `a2a.keys` names, and compiled Python files (`.pyc`) in the folders of the commit's files. Execute bits, Windows line endings and a Git LFS file in place of its pointer do not count either. Not signed, although nobody changed anything: a file that `.gitattributes` rewrites at checkout (`working-tree-encoding`, `ident`, a filter such as git-crypt), a second repository checked out below `path`, a `path` inside a submodule, and a `path` whose letter case is not the folder's. Any other run is scanned as usual and prints the notice `attest_skipped_event` with the cause. Other events can run on the default branch over the files of a pull request's author. Sign in a job of its own, with no step before the Action that runs code you do not trust: such a step can change what the later ones do, whatever the files say. For a scheduled run set `default-branch`, because its event may not name the branch.
 - **What becomes public, for good.** On a public repository a public log keeps the repository, the workflow file, the branch, the commit and the run, and the digest of every attested item, which anyone can search for. GitHub also serves the whole statement to anyone: the paths of the skills, the names of the servers, the rule ids and counts of their findings, accepted ones included, and in connected mode the counts under your organisation's policy and the hash of its policy pack. None of it can be taken back when a finding is fixed. The Action says so in the notice `attest_public_record` before it signs. A private repository signs with GitHub's own instance, which has no public log, and its attestations are readable only with access to the repository.
+- **Where it works.** On github.com, GitHub Enterprise Cloud included. GitHub does not offer artifact attestations on GitHub Enterprise Server, so there a run that should sign fails with `attest_failed`: leave `attest` off.
 - **When it fails.** A signature that was asked for and is missing fails the job with `attest_failed`: a permission of the workflow is missing, the repository is private and its owner is not on GitHub Enterprise Cloud, the scan found more than 1,000 items with a digest (scan narrower paths, each with its own attestation), or no item has a digest. The output `exit-code` stays the scan's own.
 - **What it runs.** GitHub's `actions/attest`, pinned by commit. The runner downloads it with the Action whether or not `attest` is on, so an organisation that allows only selected actions must allow it, as it must `github/codeql-action`.
 
@@ -229,7 +230,7 @@ spellwarden verify skills/deploy --trusted-statement deploy.verified.json
 
 `gh` checks the signature, the workflow and the branch, and nothing in the statement. `spellwarden verify` checks that the statement is about these files, that the scan read everything and left no open finding at `high` or above, and that it is at most 30 days old (`--fail-on` and `--max-age` change that). Keep `--source-ref` and `--signer-workflow`: without them, an attestation another workflow or branch of the repository signed passes too.
 
-**Spellwarden's own attestations.** In connected mode, an Enterprise organisation's admissions are signed by Spellwarden. `save-attestations: <directory>` writes the current ones for the items of the scan there, for a later step that ships them with the content. The directory must lie outside every skill and plugin folder. When the repository itself is one skill or plugin, check it out into a folder (`path:` of `actions/checkout`), give the Action that folder as `path`, and name a directory beside it. The files name your organisation, its registry's policy and the counts of each admitted item, so a job of a public repository should not publish them unless you mean to. An item without one is the notice `attestation_not_available`, and a failed request is the notice `attestations_not_saved`; neither changes the check's result.
+**Spellwarden's own attestations.** In connected mode, an Enterprise organisation's admissions are signed by Spellwarden. `save-attestations: <directory>` writes the current ones for the items of the scan there, for a later step that ships them with the content. The directory must lie outside every skill and plugin folder. When the repository itself is one skill or plugin, check it out into a folder (`path:` of `actions/checkout`), give the Action that folder as `path`, and name a directory beside it. The files name your organisation, its registry's policy and the counts of each admitted item, so a job of a public repository should not publish them unless you mean to. An item without one is the notice `attestation_not_available`, and a failed request is the notice `attestations_not_saved`; neither changes the check's result. The request is a read that any CI credential of your organisation can make for any skill, server, command, plugin or marketplace its registry admits: a CI token is bound to one repository, but the attestations it can read are not.
 
 ## Pull requests from forks and Dependabot
 
@@ -258,7 +259,7 @@ jobs:
       - uses: actions/checkout@<sha>
         with:
           fetch-depth: 0   # recommended, see below
-      - uses: spellwarden-ai/scan@<sha>  # v1.5.0
+      - uses: spellwarden-ai/scan@<sha>  # v1.45.1
         with:
           org: acme
 ```
@@ -270,7 +271,7 @@ jobs:
 For a pipeline that cannot use a CI connection, create a key with access CI under Settings, API keys, store it as a secret and pass it as `api-key` instead of `org`:
 
 ```yaml
-      - uses: spellwarden-ai/scan@<sha>  # v1.5.0
+      - uses: spellwarden-ai/scan@<sha>  # v1.45.1
         with:
           api-key: ${{ secrets.SPELLWARDEN_API_KEY }}
 ```
@@ -304,7 +305,7 @@ jobs:
       - uses: actions/checkout@<sha>
         with:
           fetch-depth: 0
-      - uses: spellwarden-ai/scan@<sha>  # v1.5.0
+      - uses: spellwarden-ai/scan@<sha>  # v1.45.1
         with:
           org: acme
   outside-contribution:
@@ -318,8 +319,9 @@ jobs:
       - uses: actions/checkout@<sha>
         with:
           ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 0
           persist-credentials: false
-      - uses: spellwarden-ai/scan@<sha>  # v1.5.0
+      - uses: spellwarden-ai/scan@<sha>  # v1.45.1
         with:
           org: acme
 ```
@@ -328,7 +330,7 @@ Dependabot pull requests run in the `same-repository` job and use the exemption 
 
 ### Recommended checkout and the base revision
 
-Use `fetch-depth: 0` on the checkout. On a pull request the scanner reads the `connected` part of `.spellwarden/config.yml` (`pack` and `required`) and the baseline entries that accept registry findings from the base revision, never from the pull request, so a pull request cannot weaken connected mode by editing them. It also uses the base revision to judge only what the request adds or changes. When the base commit is not in the clone, the scanner uses the default settings and judges every item, with the notices `base_unavailable` and `gate_scope_all`. With `persist-credentials: false`, as in the recipe above, the scanner cannot fetch the base commit itself, which is why the full history helps.
+Use `fetch-depth: 0` on the checkout. On a pull request the scanner reads the `connected` part of `.spellwarden/config.yml` (`pack` and `required`) and the baseline entries that accept registry findings from the base revision, never from the pull request, so a pull request cannot weaken connected mode by editing them. It also uses the base revision to judge only what the request adds or changes. When the base commit is not in the clone, the scanner uses the default settings and judges every item, with the notices `base_unavailable` and `gate_scope_all`. With `persist-credentials: false`, as in the second job of the recipe above, the scanner cannot fetch the base commit of a private repository itself, so keep `fetch-depth: 0` there: without it a stricter `preset` or `connected.required` set on your default branch does not count for that run.
 
 ### connected.required and the Dependabot exemption
 
@@ -340,7 +342,9 @@ The `connected:` key of the settings file is refused by scanner versions before 
 
 ### What leaves the runner
 
-Only these: the token request to GitHub's token endpoint, the exchange of that token for a short-lived CI token, the session and policy requests, the registry check and the upload. No whole file is ever sent. A finding carries an excerpt of at most 300 characters of the matched line, with credentials masked. A server address leaves only as a hash, and the link that asks for its admission carries the address without user name, query or fragment. The upload sends the run (repository, commits, branch names, pull request number, run link) and the report, reduced. No credential is written to the log, the summary, a comment, a report, an output or the upload.
+Only these: the token request to GitHub's token endpoint, the exchange of that token for a short-lived CI token, the session and policy requests, the registry check, the package lookup, the request for attestations and the upload. The package lookup sends the ecosystems and names of the packages that the repository's dependency files and launch commands name, and no version. It runs unless your organisation's CI policy switches it off, or the job does with `SPELLWARDEN_OSV=false`. The request for attestations is sent only with `save-attestations` set, and holds the kind and the identity of each item: a hash for a skill or a server, the pinned form of a command, the address and commit of a plugin or marketplace. No whole file is ever sent. A finding carries an excerpt of at most 300 characters of the matched line, with credentials masked. A server address leaves only as a hash, and the link that asks for its admission carries the address without user name, query or fragment. The upload sends the run (repository, commits, branch names, pull request number, run link) and the report, reduced. No credential is written to the log, the summary, a comment, a report, an output or the upload.
+
+The usage ping (see "Usage ping"), the probe, the model-assisted analyzer and `attest: true` make requests of their own, in connected mode and without it. With `attest: true` a run that signs sends the whole statement to GitHub: the paths of the skills, the names of the servers, the digests, and the rule ids and counts of the findings. On a public repository the signing service and its public log also receive the certificate of the run and the digests (see "Signed attestations"). Nothing of this goes to Spellwarden.
 
 ### Line endings
 
@@ -357,7 +361,7 @@ Each release tag `vX.Y.Z` is signed with the maintainer's SSH key. The `vX` tag 
 ```sh
 git clone https://github.com/spellwarden-ai/scan && cd scan
 curl -fsSLO https://raw.githubusercontent.com/spellwarden-ai/spellwarden/main/allowed_signers
-git -c gpg.ssh.allowedSignersFile=allowed_signers verify-tag v1.0.0
+git -c gpg.ssh.allowedSignersFile=allowed_signers verify-tag v1.45.1
 ```
 
 The release manifest attached to the scanner's GitHub release ties the Action commit, the GitLab component commit, the PyPI files and the container image together. It is itself attested; the scanner's README has the commands.
@@ -374,6 +378,13 @@ The Action's version is the scanner's:
 | `v1.3.0` | runs `spellwarden` 1.3.0: A2A agent cards are checked, signed ones verified, and `probe` also fetches the agents `a2a.agents` lists |
 | `v1.4.0` | runs `spellwarden` 1.4.0: agent cards are read as a protobuf client reads them, so a member spelled with its proto field name (`security_requirements`) is checked, and one spelled both ways is the new rule `SW-A2A-019` (high) |
 | `v1.5.0` | runs `spellwarden` 1.5.0: the snake_case spellings of members A2A 1.0 removed (`additional_interfaces`, `protocol_version`, a 0.x scheme's `token_url`) are read as `a2a-sdk` 0.3 reads them, so what they hold is checked; such a spelling alone is `SW-A2A-001` (`legacy_field_name`), both spellings `SW-A2A-019` (`name_kept`) |
+| `v1.17.0` | runs `spellwarden` 1.17.0 and adds `analyze`, `model-endpoint` and `model` |
+| `v1.18.0` | runs `spellwarden` 1.18.0 and adds `preset` |
+| `v1.20.0` | runs `spellwarden` 1.20.0 and adds `follow-links` |
+| `v1.26.0` | runs `spellwarden` 1.26.0 and adds `invite` |
+| `v1.45.0` | runs `spellwarden` 1.45.0 and adds `attest` and `save-attestations` |
+
+The table names the releases that changed the Action itself or how it connects, and the first ones. Every other release `vX.Y.Z` runs `spellwarden` X.Y.Z, and the scanner's [changelog](https://github.com/spellwarden-ai/spellwarden/blob/main/CHANGELOG.md) says what changed.
 
 The JSON report, the lock file, the baseline and the settings file have [published JSON Schemas](https://github.com/spellwarden-ai/spellwarden/tree/main/schemas).
 
