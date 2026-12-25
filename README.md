@@ -17,7 +17,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@<sha>   # the defaults (depth 1, persisted credentials) let the scanner fetch the base commit
-      - uses: spellwarden-ai/scan@<sha>  # v1.47.0
+      - uses: spellwarden-ai/scan@<sha>  # v1.48.0
 ```
 
 Pin the Action by the commit of a release tag, as above, never by a branch. "Verifying a release" below shows how to check that the commit is the signed release.
@@ -90,13 +90,13 @@ The outputs are set even when the job fails before the scan (`2`, `0`, empty, `f
 The lock file `.spellwarden/lock.json` records a hash of every skill, configuration document and plugin source the scanner found. With the lock committed, any change to them shows up as a failed check (exit code `3`) until someone reviews it and updates the lock. Create or update it with:
 
 ```sh
-pipx run spellwarden==1.47.0 lock
+pipx run spellwarden==1.48.0 lock
 ```
 
 The baseline `.spellwarden/baseline.yml` records findings your team accepted, each with a reason, the date it was added and an expiry date (at most 365 days, and 30 days for the rules that indicate malicious intent). Accepted findings stay visible in every report, marked as accepted. To accept every current finding once, when you adopt the Action:
 
 ```sh
-pipx run spellwarden==1.47.0 baseline add --all --reason "Accepted when we adopted Spellwarden" --days 90
+pipx run spellwarden==1.48.0 baseline add --all --reason "Accepted when we adopted Spellwarden" --days 90
 ```
 
 Since 1.32.0 the scanner also accepts, by default, the findings of a short list of exact lines from published skills that Spellwarden reviewed as harmless. They stay in every report, marked as reviewed lines, and never fail the check; see [Reviewed lines](https://github.com/spellwarden-ai/spellwarden#reviewed-lines). To count them like any other finding, set `SPELLWARDEN_REVIEWED=false` in the job, or `reviewed: false` in `.spellwarden/config.yml` (on a pull request, the file of the base commit). In connected mode, a reviewed finding reopened in the dashboard fails the check for that repository.
@@ -132,7 +132,7 @@ Private addresses (`10.0.0.0/8` and the like) are refused unless `probe-private:
 With `preset` (`v1.18.0` or later) the Action passes `--preset` to the scanner, which then changes the severity of named rules, or leaves a rule's findings out of the reports:
 
 ```yaml
-      - uses: spellwarden-ai/scan@<sha>  # v1.47.0
+      - uses: spellwarden-ai/scan@<sha>  # v1.48.0
         with:
           preset: strict
 ```
@@ -151,7 +151,7 @@ The scanner also judges the files that give instructions to a coding agent, such
 With `follow-links: true` (`v1.20.0` or later) the Action passes `--follow-links` to the scanner, which then follows the link and judges those files:
 
 ```yaml
-      - uses: spellwarden-ai/scan@<sha>  # v1.47.0
+      - uses: spellwarden-ai/scan@<sha>  # v1.48.0
         with:
           follow-links: true
 ```
@@ -168,7 +168,7 @@ The lock file does not record the argument. A job with `locked` on (`true`, or `
 Off by default. With `analyze: true` (`v1.17.0` or later), the scanner also sends each skill's `SKILL.md` and scripts to an OpenAI-compatible endpoint you name, with your key, for an advisory review in eight categories, such as instruction override, data exfiltration and credential access.
 
 ```yaml
-      - uses: spellwarden-ai/scan@<sha>  # v1.47.0
+      - uses: spellwarden-ai/scan@<sha>  # v1.48.0
         env:
           SPELLWARDEN_MODEL_KEY: ${{ secrets.MODEL_KEY }}   # any secret name; the variable name is fixed
         with:
@@ -205,7 +205,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@<sha>
-      - uses: spellwarden-ai/scan@<sha>  # v1.47.0
+      - uses: spellwarden-ai/scan@<sha>  # v1.48.0
         with:
           attest: true
 ```
@@ -259,7 +259,7 @@ jobs:
       - uses: actions/checkout@<sha>
         with:
           fetch-depth: 0   # recommended, see below
-      - uses: spellwarden-ai/scan@<sha>  # v1.47.0
+      - uses: spellwarden-ai/scan@<sha>  # v1.48.0
         with:
           org: acme
 ```
@@ -271,7 +271,7 @@ jobs:
 For a pipeline that cannot use a CI connection, create a key with access CI under Settings, API keys, store it as a secret and pass it as `api-key` instead of `org`:
 
 ```yaml
-      - uses: spellwarden-ai/scan@<sha>  # v1.47.0
+      - uses: spellwarden-ai/scan@<sha>  # v1.48.0
         with:
           api-key: ${{ secrets.SPELLWARDEN_API_KEY }}
 ```
@@ -305,7 +305,7 @@ jobs:
       - uses: actions/checkout@<sha>
         with:
           fetch-depth: 0
-      - uses: spellwarden-ai/scan@<sha>  # v1.47.0
+      - uses: spellwarden-ai/scan@<sha>  # v1.48.0
         with:
           org: acme
   outside-contribution:
@@ -321,7 +321,7 @@ jobs:
           ref: ${{ github.event.pull_request.head.sha }}
           fetch-depth: 0
           persist-credentials: false
-      - uses: spellwarden-ai/scan@<sha>  # v1.47.0
+      - uses: spellwarden-ai/scan@<sha>  # v1.48.0
         with:
           org: acme
 ```
@@ -361,7 +361,7 @@ Each release tag `vX.Y.Z` is signed with the maintainer's SSH key. The `vX` tag 
 ```sh
 git clone https://github.com/spellwarden-ai/scan && cd scan
 curl -fsSLO https://raw.githubusercontent.com/spellwarden-ai/spellwarden/main/allowed_signers
-git -c gpg.ssh.allowedSignersFile=allowed_signers verify-tag v1.47.0
+git -c gpg.ssh.allowedSignersFile=allowed_signers verify-tag v1.48.0
 ```
 
 The release manifest attached to the scanner's GitHub release ties the Action commit, the GitLab component commit, the PyPI files and the container image together. It is itself attested; the scanner's README has the commands.
