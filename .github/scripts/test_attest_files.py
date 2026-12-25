@@ -227,6 +227,8 @@ CASES: list[tuple[str, str, Callable[[Path, str], str | None] | None, str]] = [
     ("one carriage return more in each line", ".", extra_line_end, FILES + "skills/deploy/SKILL.md is changed"),
     ("one carriage return more in the settings", ".", moved_key_file, FILES),
     ("settings in Git LFS", ".", settings_in_lfs, FILES + "node_modules/keys.json is not in the commit"),
+    ("an ignored delegation policy file the settings name", ".", settings(b"a2a:\n  policy: node_modules/keys.json\n"),
+     FILES + "node_modules/keys.json is not in the commit"),
     ("a key file whose name holds a comma", ".", odd_key_file, FILES + "node_modules/keys,1.json is not in the commit"),
     ("a file where the commit has a submodule", ".", submodule_file, FILES + "skills/deploy/run.pyc is changed"),
     ("the word in a path, a comment and another key", ".", settings(b"# keys: >-\nexclude: ['docs/keys/**']\n"), "same"),
