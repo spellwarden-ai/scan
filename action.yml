@@ -11,9 +11,9 @@ inputs:
     required: false
     default: "."
   fail-on:
-    description: "The lowest severity that fails the check: critical, high, medium, low or never."
+    description: "What fails the check: recommended (high or worse, and medium in skills and instruction files), or the lowest severity that does: critical, high, medium, low or never."
     required: false
-    default: high
+    default: recommended
   preset:
     description: "strict, balanced or low-noise; empty uses the scanner's settings"
     required: false
@@ -174,8 +174,8 @@ runs:
         bad=""
         message=""
         case "$SW_FAIL_ON" in
-          critical|high|medium|low|never) ;;
-          *) bad="fail-on (expected critical, high, medium, low or never)" ;;
+          recommended|critical|high|medium|low|never) ;;
+          *) bad="fail-on (expected recommended, critical, high, medium, low or never)" ;;
         esac
         if [ -z "$bad" ]; then
           case "$SW_LOCKED" in

@@ -41,7 +41,7 @@ In the default mode no secret is needed. The check result is always the scan's o
 | Input | Default | Meaning |
 |---|---|---|
 | `path` | `.` | The directory to scan. Paths in the lock, the baseline and the report are relative to it. |
-| `fail-on` | `high` | The lowest severity that fails the check: `critical`, `high`, `medium`, `low` or `never`. |
+| `fail-on` | `recommended` | What fails the check. `recommended` fails on findings of high severity or worse, and on medium findings in skills and instruction files. Or name the lowest severity that fails: `critical`, `high`, `medium`, `low` or `never`. Up to 1.49.0 the default was `high`. |
 | `preset` | empty | `strict`, `balanced` or `low-noise` hands the scanner that preset, which changes the severity of named rules or leaves them out of the reports (see "Presets"). Empty passes none, and the scanner's own settings decide. |
 | `locked` | `auto` | `auto` checks the lock file when `.spellwarden/lock.json` exists, `true` requires it, `false` skips it. |
 | `follow-links` | `false` | `true` follows a linked directory in an instruction folder, such as `.claude/rules/shared`, and judges the rule files behind it (see "Linked directories in instruction folders"). With `false` such a link is the notice `symlink_skipped`, and those files are not judged. |
@@ -137,7 +137,7 @@ With `preset` (`v1.18.0` or later) the Action passes `--preset` to the scanner, 
           preset: strict
 ```
 
-- **`strict`** raises the medium rules that describe a direct risk (credentials, code execution, exfiltration paths, authentication) to high, so they fail the check at the default `fail-on: high`, and the low metadata rules to medium.
+- **`strict`** raises the medium rules that describe a direct risk (credentials, code execution, exfiltration paths, authentication) to high, so they fail the check at every level but `critical` and `never`, and the low metadata rules to medium.
 - **`balanced`** is each rule's own severity, the same as no preset.
 - **`low-noise`** turns off the rules about metadata, format or protocol age that fire on most benign content, and lowers to low the medium rules whose pattern is common in benign skills and configurations. It never lowers a critical or high finding.
 - **Empty**, the default, passes no flag: the scanner's own settings decide, that is `SPELLWARDEN_PRESET` in the job, else `preset` in `.spellwarden/config.yml` (on a pull request, the file of the base commit).
