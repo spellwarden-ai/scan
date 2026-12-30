@@ -17,7 +17,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@<sha>   # the defaults (depth 1, persisted credentials) let the scanner fetch the base commit
-      - uses: spellwarden-ai/scan@<sha>  # v1.49.0
+      - uses: spellwarden-ai/scan@<sha>  # v2.0.0
 ```
 
 Pin the Action by the commit of a release tag, as above, never by a branch. "Verifying a release" below shows how to check that the commit is the signed release.
@@ -41,7 +41,7 @@ In the default mode no secret is needed. The check result is always the scan's o
 | Input | Default | Meaning |
 |---|---|---|
 | `path` | `.` | The directory to scan. Paths in the lock, the baseline and the report are relative to it. |
-| `fail-on` | `high` | The lowest severity that fails the check: `critical`, `high`, `medium`, `low` or `never`. |
+| `fail-on` | `recommended` | What fails the check. `recommended` fails on findings of high severity or worse, and on medium findings in skills and instruction files. Or name the lowest severity that fails: `critical`, `high`, `medium`, `low` or `never`. Up to 1.49.0 the default was `high`. |
 | `preset` | empty | `strict`, `balanced` or `low-noise` hands the scanner that preset, which changes the severity of named rules or leaves them out of the reports (see "Presets"). Empty passes none, and the scanner's own settings decide. |
 | `locked` | `auto` | `auto` checks the lock file when `.spellwarden/lock.json` exists, `true` requires it, `false` skips it. |
 | `follow-links` | `false` | `true` follows a linked directory in an instruction folder, such as `.claude/rules/shared`, and judges the rule files behind it (see "Linked directories in instruction folders"). With `false` such a link is the notice `symlink_skipped`, and those files are not judged. |
@@ -90,13 +90,13 @@ The outputs are set even when the job fails before the scan (`2`, `0`, empty, `f
 The lock file `.spellwarden/lock.json` records a hash of every skill, configuration document and plugin source the scanner found. With the lock committed, any change to them shows up as a failed check (exit code `3`) until someone reviews it and updates the lock. Create or update it with:
 
 ```sh
-pipx run spellwarden==1.49.0 lock
+pipx run spellwarden==2.0.0 lock
 ```
 
 The baseline `.spellwarden/baseline.yml` records findings your team accepted, each with a reason, the date it was added and an expiry date (at most 365 days, and 30 days for the rules that indicate malicious intent). Accepted findings stay visible in every report, marked as accepted. To accept every current finding once, when you adopt the Action:
 
 ```sh
-pipx run spellwarden==1.49.0 baseline add --all --reason "Accepted when we adopted Spellwarden" --days 90
+pipx run spellwarden==2.0.0 baseline add --all --reason "Accepted when we adopted Spellwarden" --days 90
 ```
 
 Since 1.32.0 the scanner also accepts, by default, the findings of a short list of exact lines from published skills that Spellwarden reviewed as harmless. They stay in every report, marked as reviewed lines, and never fail the check; see [Reviewed lines](https://github.com/spellwarden-ai/spellwarden#reviewed-lines). To count them like any other finding, set `SPELLWARDEN_REVIEWED=false` in the job, or `reviewed: false` in `.spellwarden/config.yml` (on a pull request, the file of the base commit). In connected mode, a reviewed finding reopened in the dashboard fails the check for that repository.
@@ -132,12 +132,12 @@ Private addresses (`10.0.0.0/8` and the like) are refused unless `probe-private:
 With `preset` (`v1.18.0` or later) the Action passes `--preset` to the scanner, which then changes the severity of named rules, or leaves a rule's findings out of the reports:
 
 ```yaml
-      - uses: spellwarden-ai/scan@<sha>  # v1.49.0
+      - uses: spellwarden-ai/scan@<sha>  # v2.0.0
         with:
           preset: strict
 ```
 
-- **`strict`** raises the medium rules that describe a direct risk (credentials, code execution, exfiltration paths, authentication) to high, so they fail the check at the default `fail-on: high`, and the low metadata rules to medium.
+- **`strict`** raises the medium rules that describe a direct risk (credentials, code execution, exfiltration paths, authentication) to high, so they fail the check at every level but `critical` and `never`, and the low metadata rules to medium.
 - **`balanced`** is each rule's own severity, the same as no preset.
 - **`low-noise`** turns off the rules about metadata, format or protocol age that fire on most benign content, and lowers to low the medium rules whose pattern is common in benign skills and configurations. It never lowers a critical or high finding.
 - **Empty**, the default, passes no flag: the scanner's own settings decide, that is `SPELLWARDEN_PRESET` in the job, else `preset` in `.spellwarden/config.yml` (on a pull request, the file of the base commit).
@@ -151,7 +151,7 @@ The scanner also judges the files that give instructions to a coding agent, such
 With `follow-links: true` (`v1.20.0` or later) the Action passes `--follow-links` to the scanner, which then follows the link and judges those files:
 
 ```yaml
-      - uses: spellwarden-ai/scan@<sha>  # v1.49.0
+      - uses: spellwarden-ai/scan@<sha>  # v2.0.0
         with:
           follow-links: true
 ```
@@ -168,7 +168,7 @@ The lock file does not record the argument. A job with `locked` on (`true`, or `
 Off by default. With `analyze: true` (`v1.17.0` or later), the scanner also sends each skill's `SKILL.md` and scripts to an OpenAI-compatible endpoint you name, with your key, for an advisory review in eight categories, such as instruction override, data exfiltration and credential access.
 
 ```yaml
-      - uses: spellwarden-ai/scan@<sha>  # v1.49.0
+      - uses: spellwarden-ai/scan@<sha>  # v2.0.0
         env:
           SPELLWARDEN_MODEL_KEY: ${{ secrets.MODEL_KEY }}   # any secret name; the variable name is fixed
         with:
@@ -205,7 +205,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@<sha>
-      - uses: spellwarden-ai/scan@<sha>  # v1.49.0
+      - uses: spellwarden-ai/scan@<sha>  # v2.0.0
         with:
           attest: true
 ```
@@ -259,7 +259,7 @@ jobs:
       - uses: actions/checkout@<sha>
         with:
           fetch-depth: 0   # recommended, see below
-      - uses: spellwarden-ai/scan@<sha>  # v1.49.0
+      - uses: spellwarden-ai/scan@<sha>  # v2.0.0
         with:
           org: acme
 ```
@@ -271,7 +271,7 @@ jobs:
 For a pipeline that cannot use a CI connection, create a key with access CI under Settings, API keys, store it as a secret and pass it as `api-key` instead of `org`:
 
 ```yaml
-      - uses: spellwarden-ai/scan@<sha>  # v1.49.0
+      - uses: spellwarden-ai/scan@<sha>  # v2.0.0
         with:
           api-key: ${{ secrets.SPELLWARDEN_API_KEY }}
 ```
@@ -305,7 +305,7 @@ jobs:
       - uses: actions/checkout@<sha>
         with:
           fetch-depth: 0
-      - uses: spellwarden-ai/scan@<sha>  # v1.49.0
+      - uses: spellwarden-ai/scan@<sha>  # v2.0.0
         with:
           org: acme
   outside-contribution:
@@ -321,7 +321,7 @@ jobs:
           ref: ${{ github.event.pull_request.head.sha }}
           fetch-depth: 0
           persist-credentials: false
-      - uses: spellwarden-ai/scan@<sha>  # v1.49.0
+      - uses: spellwarden-ai/scan@<sha>  # v2.0.0
         with:
           org: acme
 ```
@@ -356,12 +356,12 @@ Linux, macOS and Windows runners with Python 3.11 or newer. GitHub-hosted runner
 
 ## Verifying a release
 
-Each release tag `vX.Y.Z` is signed with the maintainer's SSH key. The `vX` tag moves to the latest release of that major version. To check a tag against the published signing key:
+Each release tag `vX.Y.Z` is signed with the maintainer's SSH key. The `vX` tag moves to the latest release of that major version. `v1` names 2.0.0 as well: no input was removed or renamed, and only the default of `fail-on` changed. A workflow at `v1` that does not set `fail-on` can therefore fail on a medium finding in a skill or an instruction file where it passed before; `fail-on: high` brings the old level back. To check a tag against the published signing key:
 
 ```sh
 git clone https://github.com/spellwarden-ai/scan && cd scan
 curl -fsSLO https://raw.githubusercontent.com/spellwarden-ai/spellwarden/main/allowed_signers
-git -c gpg.ssh.allowedSignersFile=allowed_signers verify-tag v1.49.0
+git -c gpg.ssh.allowedSignersFile=allowed_signers verify-tag v2.0.0
 ```
 
 The release manifest attached to the scanner's GitHub release ties the Action commit, the GitLab component commit, the PyPI files and the container image together. It is itself attested; the scanner's README has the commands.
@@ -385,6 +385,7 @@ The Action's version is the scanner's:
 | `v1.45.0` | runs `spellwarden` 1.45.0 and adds `attest` and `save-attestations` |
 | `v1.46.0` | runs `spellwarden` 1.46.0; with `attest`, the check before signing takes `git` only from outside the whole checkout |
 | `v1.47.0` | runs `spellwarden` 1.47.0; with `attest`, the check before signing also covers the delegation policy file that `a2a.policy` names |
+| `v2.0.0` | runs `spellwarden` 2.0.0; `fail-on` takes `recommended`, which is the new default in place of `high` |
 
 The table names the releases that changed the Action itself or how it connects, and the first ones. Every other release `vX.Y.Z` runs `spellwarden` X.Y.Z, and the scanner's [changelog](https://github.com/spellwarden-ai/spellwarden/blob/main/CHANGELOG.md) says what changed.
 
