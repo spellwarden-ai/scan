@@ -18,7 +18,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 DESCRIPTION = "true to follow a linked directory in an instruction folder; false by default"
 ERROR = "::error title=Spellwarden::The input follow-links (expected true or false) has a value the Action does not accept."
-SCANNER_README = "https://github.com/spellwarden-ai/spellwarden#instruction-files"
+SCANNER_README = "https://github.com/spellwarden-ai/spellwarden/blob/main/docs/what-a-scan-reads.md#instruction-files"
 ENDPOINT = "https://llm.example.com/v1"
 MODEL = "fixture-model"
 

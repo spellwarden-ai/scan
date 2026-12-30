@@ -53,7 +53,7 @@ In the default mode no secret is needed. The check result is always the scan's o
 | `comment` | `true` | Keep one comment with the report on the pull request. |
 | `sarif-upload` | `true` | Upload the SARIF file to code scanning. |
 | `telemetry` | `true` | `false` switches off the usage ping (see "Usage ping"). |
-| `invite` | `true` | `false` leaves the dashboard line and the badge offer out of the job summary and the pull request comment; the rule links stay. Needs `v1.26.0` or later; see [links in the Markdown report](https://github.com/spellwarden-ai/spellwarden#links-in-the-markdown-report). |
+| `invite` | `true` | `false` leaves the dashboard line and the badge offer out of the job summary and the pull request comment; the rule links stay. Needs `v1.26.0` or later; see [links in the Markdown report](https://github.com/spellwarden-ai/spellwarden/blob/main/docs/reports.md#links-in-the-markdown-report). |
 | `token` | `${{ github.token }}` | The token for the comment and the upload. |
 | `org` | empty | Your Spellwarden organisation slug. Turns on connected mode through a CI connection: the job needs `permissions: id-token: write` (see "Connected mode"). |
 | `api-key` | empty | A CI key (access CI) from Settings, API keys, for pipelines that cannot use a CI connection. Pass it from a secret. Use `org` or `api-key`, never both. |
@@ -83,7 +83,7 @@ The outputs are set even when the job fails before the scan (`2`, `0`, empty, `f
 
 ## What it finds
 
-80+ rules for skills, MCP servers, configuration and instruction files and A2A agent cards, such as a remote MCP server over plain HTTP, a credential written into a server configuration, a server launched from an unpinned package, a hook that pipes a downloaded script to a shell, or settings that switch off approval prompts. The [rule documentation](https://github.com/spellwarden-ai/spellwarden#rules) lists every rule with its severity and its OWASP and NIST mappings.
+80+ rules for skills, MCP servers, configuration and instruction files and A2A agent cards, such as a remote MCP server over plain HTTP, a credential written into a server configuration, a server launched from an unpinned package, a hook that pipes a downloaded script to a shell, or settings that switch off approval prompts. The [rule documentation](https://github.com/spellwarden-ai/spellwarden/blob/main/docs/rules.md#the-rules) lists every rule with its severity and its OWASP and NIST mappings.
 
 ## Lock file and baseline
 
@@ -99,7 +99,7 @@ The baseline `.spellwarden/baseline.yml` records findings your team accepted, ea
 pipx run spellwarden==2.0.0 baseline add --all --reason "Accepted when we adopted Spellwarden" --days 90
 ```
 
-Since 1.32.0 the scanner also accepts, by default, the findings of a short list of exact lines from published skills that Spellwarden reviewed as harmless. They stay in every report, marked as reviewed lines, and never fail the check; see [Reviewed lines](https://github.com/spellwarden-ai/spellwarden#reviewed-lines). To count them like any other finding, set `SPELLWARDEN_REVIEWED=false` in the job, or `reviewed: false` in `.spellwarden/config.yml` (on a pull request, the file of the base commit). In connected mode, a reviewed finding reopened in the dashboard fails the check for that repository.
+Since 1.32.0 the scanner also accepts, by default, the findings of a short list of exact lines from published skills that Spellwarden reviewed as harmless. They stay in every report, marked as reviewed lines, and never fail the check; see [Reviewed lines](https://github.com/spellwarden-ai/spellwarden/blob/main/docs/lock-and-baseline.md#reviewed-lines). To count them like any other finding, set `SPELLWARDEN_REVIEWED=false` in the job, or `reviewed: false` in `.spellwarden/config.yml` (on a pull request, the file of the base commit). In connected mode, a reviewed finding reopened in the dashboard fails the check for that repository.
 
 ## Pull requests: settings and baseline from the base commit
 
@@ -161,7 +161,7 @@ With `follow-links: true` (`v1.20.0` or later) the Action passes `--follow-links
 - A link whose target is outside the scanned directory is never followed, with the input or without it: it is a notice, and what it leads to is not judged. A linked directory anywhere else than in an instruction folder is not followed either, and the files in it are judged where they really are.
 - `false`, the default, passes no flag: the scan command is the same as without the input.
 
-The lock file does not record the argument. A job with `locked` on (`true`, or `auto` with a lock file in the repository) and `follow-links: true` needs a lock written with `spellwarden lock --follow-links`. With a lock written without it, the files behind the link show as added and the lock is out of date (exit code `3`). Which links count and what is never followed: [Instruction files](https://github.com/spellwarden-ai/spellwarden#instruction-files) in the scanner's README.
+The lock file does not record the argument. A job with `locked` on (`true`, or `auto` with a lock file in the repository) and `follow-links: true` needs a lock written with `spellwarden lock --follow-links`. With a lock written without it, the files behind the link show as added and the lock is out of date (exit code `3`). Which links count and what is never followed: [Instruction files](https://github.com/spellwarden-ai/spellwarden/blob/main/docs/what-a-scan-reads.md#instruction-files) in the scanner's documentation.
 
 ## Model-assisted analyzer
 
@@ -186,7 +186,7 @@ How it works, the eight categories and the measured rates: [the model-assisted a
 
 ## A2A agent cards
 
-The Action checks A2A agent cards like any other agent content: every `.well-known/agent-card.json` in the repository, and the cards listed in `a2a.cards` of `.spellwarden/config.yml`. A signed card is verified against the key file named in `a2a.keys`; on a pull request `a2a.keys` and `a2a.agents` come from the base commit. `a2a.policy` names a delegation policy, which says which agents your agents may call (scanner 1.47.0 or later); on a pull request it comes from the base commit too, and the agents the request adds are judged against it. With `probe: true` the scanner also fetches the cards of the remote agents `a2a.agents` lists, and findings on a remote agent's card do not fail a pull request. The full description is the scanner's README, section [Checking A2A agent cards](https://github.com/spellwarden-ai/spellwarden#checking-a2a-agent-cards).
+The Action checks A2A agent cards like any other agent content: every `.well-known/agent-card.json` in the repository, and the cards listed in `a2a.cards` of `.spellwarden/config.yml`. A signed card is verified against the key file named in `a2a.keys`; on a pull request `a2a.keys` and `a2a.agents` come from the base commit. `a2a.policy` names a delegation policy, which says which agents your agents may call (scanner 1.47.0 or later); on a pull request it comes from the base commit too, and the agents the request adds are judged against it. With `probe: true` the scanner also fetches the cards of the remote agents `a2a.agents` lists, and findings on a remote agent's card do not fail a pull request. The full description is in the scanner's documentation, [Checking A2A agent cards](https://github.com/spellwarden-ai/spellwarden/blob/main/docs/agent-cards.md#checking-a2a-agent-cards).
 
 ## Signed attestations
 
@@ -240,7 +240,7 @@ GitHub gives these runs a read-only token. The scan, the summary and the check r
 
 ## Connected mode
 
-Connected mode links the scan to your Spellwarden organisation. The organisation's CI policy decides which rules and which policy pack the run applies, the registry gate (Enterprise plan) fails a run that adds or changes a skill, MCP server, plugin or marketplace that the private registry does not admit, and the results go to the Repositories page of the dashboard. It needs a Team plan (a trial counts). Without `org` or `api-key`, and without `connected.required` in the settings file, the Action is the free scanner of the sections above, unchanged. The scanner does all of the work: the Action passes your inputs on and adds nothing. The scanner's README describes the [rules, the gate and every error code](https://github.com/spellwarden-ai/spellwarden#connected-mode).
+Connected mode links the scan to your Spellwarden organisation. The organisation's CI policy decides which rules and which policy pack the run applies, the registry gate (Enterprise plan) fails a run that adds or changes a skill, MCP server, plugin or marketplace that the private registry does not admit, and the results go to the Repositories page of the dashboard. It needs a Team plan (a trial counts). Without `org` or `api-key`, and without `connected.required` in the settings file, the Action is the free scanner of the sections above, unchanged. The scanner does all of the work: the Action passes your inputs on and adds nothing. The scanner's README describes the [rules, the gate and every error code](https://github.com/spellwarden-ai/spellwarden/blob/main/docs/connected-mode.md#connected-mode).
 
 ### Turning it on with a CI connection
 
