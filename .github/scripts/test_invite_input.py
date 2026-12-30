@@ -20,7 +20,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 DESCRIPTION = "false to leave the dashboard line and the badge offer out of the job summary and the comment; true by default"
 ERROR = "::error title=Spellwarden::The input invite (expected true or false) has a value the Action does not accept."
-SCANNER_README = "https://github.com/spellwarden-ai/spellwarden#links-in-the-markdown-report"
+SCANNER_README = "https://github.com/spellwarden-ai/spellwarden/blob/main/docs/reports.md#links-in-the-markdown-report"
 ENDPOINT = "https://llm.example.com/v1"
 MODEL = "fixture-model"
 
