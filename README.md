@@ -356,7 +356,7 @@ Linux, macOS and Windows runners with Python 3.11 or newer. GitHub-hosted runner
 
 ## Verifying a release
 
-Each release tag `vX.Y.Z` is signed with the maintainer's SSH key. The `vX` tag moves to the latest release of that major version. To check a tag against the published signing key:
+Each release tag `vX.Y.Z` is signed with the maintainer's SSH key. The `vX` tag moves to the latest release of that major version. `v1` names 2.0.0 as well: no input was removed or renamed, and only the default of `fail-on` changed. A workflow at `v1` that does not set `fail-on` can therefore fail on a medium finding in a skill or an instruction file where it passed before; `fail-on: high` brings the old level back. To check a tag against the published signing key:
 
 ```sh
 git clone https://github.com/spellwarden-ai/scan && cd scan
@@ -385,6 +385,7 @@ The Action's version is the scanner's:
 | `v1.45.0` | runs `spellwarden` 1.45.0 and adds `attest` and `save-attestations` |
 | `v1.46.0` | runs `spellwarden` 1.46.0; with `attest`, the check before signing takes `git` only from outside the whole checkout |
 | `v1.47.0` | runs `spellwarden` 1.47.0; with `attest`, the check before signing also covers the delegation policy file that `a2a.policy` names |
+| `v2.0.0` | runs `spellwarden` 2.0.0; `fail-on` takes `recommended`, which is the new default in place of `high` |
 
 The table names the releases that changed the Action itself or how it connects, and the first ones. Every other release `vX.Y.Z` runs `spellwarden` X.Y.Z, and the scanner's [changelog](https://github.com/spellwarden-ai/spellwarden/blob/main/CHANGELOG.md) says what changed.
 
